@@ -5,6 +5,7 @@ import { evaluatePolicy } from './lib/policy';
 import { allPass, checkChainIdentity, checkContinuity, checkCrossSource, checkFreshness, type BlockSample, type IntegrityCheck } from './lib/integrity';
 import { buildReport, hashReport, type EgressReport } from './lib/report';
 import { connectWallet, signAndBroadcastViaMixnet } from './lib/wallet';
+import { computeGates, isValidAddress } from './lib/gating';
 import type { Address } from 'viem';
 
 
@@ -57,7 +58,11 @@ export default function App() {
   const [recipient, setRecipient] = useState('');
   const [amount, setAmount] = useState('0.001');
   const [maxPerTx, setMaxPerTx] = useState('0.01');
-  const [busy, setBusy] = useState(false);
+  const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [checksAt, setChecksAt] = useState<number | null>(null);
+  const [humanApproved, setHumanApproved] = useState(false);
+  const [lastTx, setLastTx] = useState<string | null>(null);
+  const [, setTick] = useState(0);
 
   const say = (m: string) => setLog((l) => [...l, m]);
 
@@ -76,13 +81,13 @@ export default function App() {
           valueWei: parseEther(amount || '0'),
           chainId: BSC_TESTNET_CHAIN_ID,
           spentTodayWei: 0n,
-          humanApproved: false,
+          humanApproved,
         },
       );
     } catch {
       return { allowed: false as const, reason: 'invalid amount' };
     }
-  }, [recipient, amount, maxPerTx]);
+  }, [recipient, amount, maxPerTx, humanApproved]);
 
   async function startTunnel() {
     setTunnel('starting');
@@ -98,7 +103,7 @@ export default function App() {
   }
 
   async function runIntegrityProbe() {
-    setBusy(true);
+    setBusyAction('probe');
     try {
       say('Fetching BSC testnet block samples from two independent RPC sources, both through mixnet.');
       const fetched: BlockSample[] = [];
@@ -116,11 +121,12 @@ export default function App() {
       if (samples.length > 0) nextChecks.push(checkContinuity(samples[samples.length - 1], fetched[0]));
       setSamples((prev) => [...prev, ...fetched]);
       setChecks(nextChecks);
+      setChecksAt(Date.now());
       say(allPass(nextChecks) ? 'All integrity checks passed.' : 'Integrity check failure. Agent must not sign on this data.');
     } catch (err) {
       say(`Probe refused or failed: ${err instanceof Error ? err.message : String(err)}`);
     } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
   }
 
@@ -137,7 +143,7 @@ export default function App() {
           reason: policyDecision.allowed ? undefined : policyDecision.reason,
         },
       ],
-      broadcastTxHash: null,
+      broadcastTxHash: lastTx,
       failClosedEvents: [...fwRef.current.failClosedEvents],
     });
     setReport(r);
@@ -156,6 +162,18 @@ export default function App() {
     a.click();
     URL.revokeObjectURL(url);
   }
+
+  const gates = computeGates({
+    tunnel,
+    busyAction,
+    checksPass: checks.length > 0 && allPass(checks),
+    checksAt,
+    policyAllowed: policyDecision.allowed,
+    recipientValid: isValidAddress(recipient),
+    hasReport: report !== null,
+    hasEvidence: checks.length > 0 || samples.length > 0,
+    now: Date.now(),
+  });
 
   return (
     <div className="wrap">
@@ -180,7 +198,7 @@ export default function App() {
           <div className="hero-facts reveal d3">
             <div><b>2</b><span>independent RPC sources</span></div>
             <div><b>0</b><span>clearnet fallback paths</span></div>
-            <div><b>13</b><span>unit tests passing</span></div>
+            <div><b>18</b><span>unit tests passing</span></div>
             <div><b>0xD2eC…bA2f</b><span>evidence anchor, BSC testnet</span></div>
           </div>
         </div>
@@ -190,8 +208,8 @@ export default function App() {
             <span className={`dot ${tunnel === 'ready' ? 'ready' : tunnel === 'starting' ? 'starting' : ''}`} />
             tunnel {tunnel}
           </div>
-          <button onClick={startTunnel} disabled={tunnel === 'starting' || tunnel === 'ready'}>
-            {tunnel === 'ready' ? 'Tunnel ready' : 'Start Nym tunnel'}
+          <button onClick={startTunnel} disabled={!gates.startTunnel}>
+            {tunnel === 'ready' ? 'Tunnel ready' : tunnel === 'starting' ? 'Starting tunnel…' : tunnel === 'error' ? 'Retry tunnel' : 'Start Nym tunnel'}
           </button>
           <div className="log" style={{ marginTop: 18 }}>{log.join('\n')}</div>
           <div className="readout mono">
@@ -222,28 +240,29 @@ export default function App() {
         </div>
         <div>
           <div className="controls">
-            <button onClick={runIntegrityProbe} disabled={busy}>Run integrity probe</button>
-            <button className="ghost" disabled={busy} onClick={async () => {
-              setBusy(true);
+            <button onClick={runIntegrityProbe} disabled={!gates.probe}>Run integrity probe</button>
+            <button className="ghost" disabled={!gates.oracle} onClick={async () => {
+              setBusyAction('oracle');
               try {
                 const prices = await fwRef.current.fetchBnbPrice();
                 for (const p of prices) say(`Oracle BNB price via mixnet ${p.source}: $${p.priceUsd} in ${p.latencyMs}ms. Sanity and divergence checks passed.`);
               } catch (err) {
                 say(`Oracle read refused or failed: ${err instanceof Error ? err.message : String(err)}`);
-              } finally { setBusy(false); }
+              } finally { setBusyAction(null); }
             }}>Oracle price via mixnet</button>
-            <button className="ghost" disabled={busy} onClick={async () => {
-              setBusy(true);
+            <button className="ghost" disabled={!gates.websocket} onClick={async () => {
+              setBusyAction('websocket');
               try {
                 say('Subscribing to BSC testnet new heads over WebSocket through mixnet for 45 seconds.');
                 const close = await fwRef.current.subscribeNewHeads((n) => say(`New head via mixnet websocket: block ${n}`));
-                setTimeout(() => { void close(); say('WebSocket subscription closed.'); setBusy(false); }, 45_000);
+                setTimeout(() => { void close(); say('WebSocket subscription closed.'); setBusyAction(null); setTick((t) => t + 1); }, 45_000);
               } catch (err) {
                 say(`WebSocket subscription refused or failed: ${err instanceof Error ? err.message : String(err)}`);
-                setBusy(false);
+                setBusyAction(null);
               }
             }}>WebSocket new heads</button>
           </div>
+          {tunnel !== 'ready' && <p className="hint mono">locked: start the tunnel first, every action here egresses through mixnet</p>}
           <ul className="checks">
             {checks.map((c, i) => (
               <li key={i}><span className={`tag ${c.pass ? 'pass' : 'fail'}`}>{c.pass ? 'PASS' : 'FAIL'}</span><span>{c.name}</span><span className="muted">{c.detail}</span></li>
@@ -259,8 +278,8 @@ export default function App() {
           <p className="desc">Source IP seen by an echo service with and without mixnet, a bypass prevention self-test, and latency for three real flows. Bootstrap flows are disclosed, never hidden.</p>
         </div>
         <div className="controls">
-          <button className="ghost" disabled={busy} onClick={async () => {
-            setBusy(true);
+          <button className="ghost" disabled={!gates.ipCompare} onClick={async () => {
+            setBusyAction('ip');
             try {
               const viaMix = await fwRef.current.echoIpViaMixnet();
               say(`Echo IP via mixnet: ${viaMix.ip} in ${viaMix.latencyMs}ms. Exit gateway, not your IP.`);
@@ -268,20 +287,20 @@ export default function App() {
               say(`Echo IP direct baseline: ${direct.ip} in ${direct.latencyMs}ms. Different IP proves routing.`);
             } catch (err) {
               say(`IP comparison refused or failed: ${err instanceof Error ? err.message : String(err)}`);
-            } finally { setBusy(false); }
+            } finally { setBusyAction(null); }
           }}>Compare source IP</button>
           <button className="ghost" onClick={() => {
             const r = fwRef.current.bypassSelfTest();
             say(r.blocked ? `Bypass self-test PASS: ${r.detail}` : `Bypass self-test FAIL: ${r.detail}`);
           }}>Bypass self-test</button>
-          <button className="ghost" disabled={busy} onClick={async () => {
-            setBusy(true);
+          <button className="ghost" disabled={!gates.latency} onClick={async () => {
+            setBusyAction('latency');
             try {
               const rows = await fwRef.current.latencyComparison();
               for (const r of rows) say(`Latency ${r.flow}: mixnet ${r.mixnetMs}ms vs direct ${r.directMs}ms.`);
             } catch (err) {
               say(`Latency comparison refused or failed: ${err instanceof Error ? err.message : String(err)}`);
-            } finally { setBusy(false); }
+            } finally { setBusyAction(null); }
           }}>Latency, three flows</button>
         </div>
       </section>
@@ -303,19 +322,22 @@ export default function App() {
               ? `Policy allows ${amount} tBNB${policyDecision.requiresApproval ? ' with human approval' : ''}.`
               : `Policy blocks: ${policyDecision.reason}.`}
           </p>
+          <label className="approve"><input type="checkbox" checked={humanApproved} onChange={(e) => setHumanApproved(e.target.checked)} /> Human approval for spends above 0.005 tBNB</label>
           <p className="muted">Daily cap {formatEther(parseEther('0.05'))} tBNB . Approval threshold 0.005 tBNB. Chain locked to BSC testnet.</p>
+          {gates.broadcastBlockReason && <p className="hint mono">broadcast locked: {gates.broadcastBlockReason}</p>}
           <div className="controls" style={{ marginTop: 18 }}>
-            <button disabled={busy || !policyDecision.allowed} onClick={async () => {
-              setBusy(true);
+            <button disabled={!gates.broadcast} onClick={async () => {
+              setBusyAction('broadcast');
               try {
                 if (!checks.length || !allPass(checks)) throw new Error('integrity checks must pass before signing');
                 const from = await connectWallet();
                 say(`Wallet connected ${from}. Signing locally, broadcast egresses through mixnet only.`);
                 const hash = await signAndBroadcastViaMixnet(fwRef.current, { from, to: recipient as Address, valueWei: parseEther(amount || '0') });
+                setLastTx(hash);
                 say(`Broadcast through mixnet, tx ${hash}`);
               } catch (err) {
                 say(`Broadcast refused or failed: ${err instanceof Error ? err.message : String(err)}`);
-              } finally { setBusy(false); }
+              } finally { setBusyAction(null); }
             }}>Sign in wallet, broadcast via mixnet</button>
           </div>
         </div>
@@ -329,9 +351,10 @@ export default function App() {
         </div>
         <div>
           <div className="controls">
-            <button onClick={generateReport}>Generate report</button>
-            <button className="ghost" onClick={downloadReport} disabled={!report}>Download JSON</button>
+            <button onClick={generateReport} disabled={!gates.generateReport}>Generate report</button>
+            <button className="ghost" onClick={downloadReport} disabled={!gates.downloadReport}>Download JSON</button>
           </div>
+          {!gates.generateReport && !report && <p className="hint mono">locked: run the integrity probe first, a report needs evidence</p>}
           {reportHash && <p className="hashline mono">SHA-256 <b>{reportHash}</b></p>}
           <p className="muted" style={{ marginTop: 16 }}>First anchored report, id 0, verify returns true onchain. Mixnet routing protects network metadata. Onchain data remains public, and this page does not claim otherwise.</p>
         </div>

@@ -88,3 +88,43 @@ describe('report hashing', () => {
     expect(report.disclosures.length).toBeGreaterThan(0);
   });
 });
+
+import { computeGates, isValidAddress } from '../src/lib/gating';
+
+describe('button gating logic', () => {
+  const base = { tunnel: 'down' as const, busyAction: null, checksPass: false, checksAt: null, policyAllowed: false, recipientValid: false, hasReport: false, hasEvidence: false, now: 1_000_000 };
+  it('only start tunnel and bypass test work before tunnel', () => {
+    const g = computeGates(base);
+    expect(g.startTunnel).toBe(true);
+    expect(g.bypassTest).toBe(true);
+    expect(g.probe).toBe(false);
+    expect(g.oracle).toBe(false);
+    expect(g.broadcast).toBe(false);
+    expect(g.generateReport).toBe(false);
+    expect(g.downloadReport).toBe(false);
+  });
+  it('probe unlocks when tunnel ready, broadcast still locked without checks', () => {
+    const g = computeGates({ ...base, tunnel: 'ready' });
+    expect(g.startTunnel).toBe(false);
+    expect(g.probe).toBe(true);
+    expect(g.broadcast).toBe(false);
+    expect(g.broadcastBlockReason).toContain('integrity probe');
+  });
+  it('broadcast unlocks only with fresh checks, valid recipient, allowed policy', () => {
+    const ready = { ...base, tunnel: 'ready' as const, checksPass: true, checksAt: base.now - 1000, policyAllowed: true, recipientValid: true };
+    expect(computeGates(ready).broadcast).toBe(true);
+    expect(computeGates({ ...ready, checksAt: base.now - 10 * 60 * 1000 }).broadcast).toBe(false);
+    expect(computeGates({ ...ready, recipientValid: false }).broadcast).toBe(false);
+    expect(computeGates({ ...ready, policyAllowed: false }).broadcast).toBe(false);
+    expect(computeGates({ ...ready, busyAction: 'probe' }).broadcast).toBe(false);
+  });
+  it('report needs evidence, download needs report', () => {
+    expect(computeGates({ ...base, tunnel: 'ready', hasEvidence: true }).generateReport).toBe(true);
+    expect(computeGates({ ...base, hasReport: true }).downloadReport).toBe(true);
+  });
+  it('address validation', () => {
+    expect(isValidAddress('0xD2eCC45C17668Fc74E5E3EAfd276B32956b1bA2f')).toBe(true);
+    expect(isValidAddress('0x123')).toBe(false);
+    expect(isValidAddress('')).toBe(false);
+  });
+});

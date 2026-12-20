@@ -119,3 +119,6 @@ button:disabled { opacity: 0.28; border-style: dashed; }
 .readout span { color: var(--muted); }
 .readout b { font-weight: 400; color: var(--bone); text-align: right; }
 .log { min-height: 140px; }
+.hint { color: var(--amber); margin: 16px 0 0; }
+.approve { display: flex; gap: 10px; align-items: center; text-transform: none; letter-spacing: 0; font-size: 14px; color: var(--bone); margin: 18px 0 6px; cursor: pointer; }
+.approve input { width: 18px; height: 18px; min-height: 0; accent-color: var(--amber); }
