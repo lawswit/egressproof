@@ -67,3 +67,5 @@ Built with AI coding assistance. Architecture, track selection, security model, 
 - EvidenceAnchor: `0xD2eCC45C17668Fc74E5E3EAfd276B32956b1bA2f`
 - Deploy tx: `0xb6bcd681876f20a85c6e96f6c81c060b751f487cd8268eec0f99665a5b721a43`
 - First anchored report: `evidence/live-probe-report.json`, SHA-256 `0xa654850ec6a43debf95d97044915bae76d8bcfdbf33f6e5967a9b1b6d5da5a0c`, anchor id 0, tx `0x4e2b38ccff285c06e6494063e164f3ad7e0ec3ff8a6ea553905b4a53bfa4e015`, onchain `verify(0, hash)` returns true.
+
+EvidenceAnchor source is verified exact match on Sourcify for BSC testnet chain 97: https://repo.sourcify.dev/contracts/full_match/97/0xD2eCC45C17668Fc74E5E3EAfd276B32956b1bA2f/

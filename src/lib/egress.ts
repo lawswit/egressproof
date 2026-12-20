@@ -22,9 +22,27 @@ export class EgressFirewall {
     return this.mixFetchFn !== null;
   }
 
-  async setupTunnel(): Promise<void> {
-    const { setupMixTunnel, mixFetch } = await import('@nymproject/mix-fetch');
-    await setupMixTunnel();
+  async setupTunnel(onAttempt?: (attempt: number, detail: string) => void): Promise<void> {
+    const { setupMixTunnel, disconnectMixTunnel, mixFetch } = await import('@nymproject/mix-fetch');
+    let lastError: unknown = null;
+    for (let attempt = 1; attempt <= 4; attempt += 1) {
+      try {
+        onAttempt?.(attempt, attempt === 1 ? 'selecting entry gateway' : 'previous gateway failed, selecting a new one');
+        await setupMixTunnel({
+          forceTls: true,
+          connectTimeoutMs: 45_000,
+          clientId: `egressproof-${Date.now()}-${attempt}`,
+        });
+        lastError = null;
+        break;
+      } catch (err) {
+        lastError = err;
+        onAttempt?.(attempt, `gateway attempt ${attempt} failed: ${err instanceof Error ? err.message : String(err)}`);
+        try { await disconnectMixTunnel(); } catch { /* already down */ }
+        if (attempt < 4) await new Promise((r) => setTimeout(r, 2_000 * attempt));
+      }
+    }
+    if (lastError) throw lastError;
     this.mixFetchFn = mixFetch as MixFetch;
     this.flows.push({
       destination: 'nym topology + entry gateway',
