@@ -232,6 +232,37 @@ export default function App() {
         </div>
       </section>
 
+
+      <section className="how" id="how-it-works">
+        <div className="routemap-head">
+          <span className="num">HOW IT WORKS</span>
+          <p>Four gates between an agent and a signature. Every gate can refuse. None of them can fall back to clearnet.</p>
+        </div>
+        <div className="how-grid">
+          <article>
+            <span className="step mono">GATE 1 · EGRESS</span>
+            <h3>Mixnet or refusal</h3>
+            <p>The agent's traffic leaves through the Nym mixnet as sphinx packets with cover traffic, so RPC providers and network observers see an exit gateway, not the operator. The egress guard refuses any direct clearnet fetch. There is no fallback path to disable, because none exists. Entry gateway bootstrap is clearnet by protocol design and is disclosed in every report.</p>
+          </article>
+          <article>
+            <span className="step mono">GATE 2 · INTEGRITY</span>
+            <h3>Prove the data</h3>
+            <p>Private transport does not make an RPC honest. EgressProof reads the same chain state from two independent BSC sources through the mixnet and checks chain identity, block freshness, same-height hash agreement, and parent continuity. Oracle prices get the same treatment: two sources, a sanity band, and a divergence bound. One lying or stale source fails the gate.</p>
+          </article>
+          <article>
+            <span className="step mono">GATE 3 · POLICY</span>
+            <h3>Policy before signature</h3>
+            <p>Budget per transaction, daily cap, recipient allowlist, chain lock, and a human approval threshold are enforced before anything is signed. Signing stays in the operator's wallet. The signed raw transaction is then broadcast through the mixnet, so even the broadcast does not reveal the operator's network position.</p>
+          </article>
+          <article>
+            <span className="step mono">GATE 4 · EVIDENCE</span>
+            <h3>Evidence anyone can verify</h3>
+            <p>Every run produces a routing and integrity report: each outbound flow classified mixnet or disclosed bootstrap, source IP with and without mixnet, bypass prevention self-test, latency for three real flows, integrity checks, and policy decisions. The report hash anchors on BSC testnet, so a judge can rerun the flow and verify the evidence independently.</p>
+          </article>
+        </div>
+        <p className="how-note mono">fail-closed means failure stops the agent. it never reroutes around the mixnet.</p>
+      </section>
+
       <section className="row-section">
         <div>
           <span className="num">01</span>

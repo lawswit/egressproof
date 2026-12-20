@@ -122,3 +122,12 @@ button:disabled { opacity: 0.28; border-style: dashed; }
 .hint { color: var(--amber); margin: 16px 0 0; }
 .approve { display: flex; gap: 10px; align-items: center; text-transform: none; letter-spacing: 0; font-size: 14px; color: var(--bone); margin: 18px 0 6px; cursor: pointer; }
 .approve input { width: 18px; height: 18px; min-height: 0; accent-color: var(--amber); }
+.how { border-top: 1px solid var(--line); padding: 40px 0 44px; }
+.how-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border-top: 1px solid var(--line); margin-top: 24px; }
+.how-grid article { padding: 28px 36px 28px 0; border-bottom: 1px solid var(--line); }
+.how-grid article:nth-child(even) { padding-left: 36px; border-left: 1px solid var(--line); }
+.how .step { color: var(--amber); font-size: 12px; letter-spacing: 0.14em; }
+.how h3 { font-size: 24px; letter-spacing: -0.02em; margin: 12px 0 10px; }
+.how article p { color: var(--muted); line-height: 1.7; margin: 0; }
+.how-note { color: var(--amber); margin: 22px 0 0; }
+@media (max-width: 900px) { .how-grid { grid-template-columns: 1fr; } .how-grid article:nth-child(even) { padding-left: 0; border-left: none; } }
