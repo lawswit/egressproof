@@ -385,23 +385,6 @@ export default function App() {
       </header>
 
 
-      <nav className="stepper mono" aria-label="Process steps">
-        {[
-          { n: 1, label: 'Tunnel', href: '#top', done: tunnel === 'ready', active: tunnel !== 'ready' },
-          { n: 2, label: 'Integrity probe', href: '#step-probe', done: checks.length > 0 && allPass(checks), active: tunnel === 'ready' && checks.length === 0 },
-          { n: 3, label: 'Routing evidence', href: '#step-routing', done: latencyRows.length > 0, active: checks.length > 0 && latencyRows.length === 0 },
-          { n: 4, label: 'Policy', href: '#step-policy', done: policyDecision.allowed && isValidAddress(recipient), active: checks.length > 0 && !policyDecision.allowed },
-          { n: 5, label: 'Broadcast', href: '#step-policy', done: lastTx !== null, active: gates.broadcast },
-          { n: 6, label: 'Evidence', href: '#step-evidence', done: report !== null, active: gates.generateReport && report === null },
-        ].map((step, i) => {
-          const unlocked = true;
-          return (
-          <button key={step.n} disabled={!unlocked} onClick={() => document.getElementById(['top','step-probe','step-routing','step-policy','step-policy','step-evidence'][i])?.scrollIntoView({ behavior: 'smooth' })} className={`stepitem ${step.done ? 'done' : ''} ${step.active ? 'active' : ''}`}>
-            <b>{step.done ? '✓' : step.n}</b><span>{step.label}</span>
-          </button>
-          );
-        })}
-      </nav>
 
       <section className="hero" id="top">
         <Suspense fallback={null}><ShaderHero /></Suspense>
