@@ -7,6 +7,45 @@ import { buildReport, hashReport, type EgressReport } from './lib/report';
 import { connectWallet, signAndBroadcastViaMixnet } from './lib/wallet';
 import type { Address } from 'viem';
 
+
+function NetworkMap({ tunnel }: { tunnel: string }) {
+  const live = tunnel === 'ready';
+  const nodes = [
+    { x: 60, y: 150, label: 'AGENT', sub: 'your machine' },
+    { x: 210, y: 150, label: 'ENTRY', sub: 'clearnet bootstrap' },
+    { x: 360, y: 70, label: 'MIX 1', sub: 'sphinx packet' },
+    { x: 360, y: 230, label: 'MIX 2', sub: 'cover traffic' },
+    { x: 510, y: 150, label: 'EXIT', sub: 'gateway IP seen' },
+    { x: 660, y: 70, label: 'RPC A', sub: 'publicnode' },
+    { x: 660, y: 150, label: 'RPC B', sub: 'bnbchain seed' },
+    { x: 660, y: 230, label: 'ORACLE', sub: 'price sources' },
+  ];
+  const paths = [
+    'M60,150 L210,150', 'M210,150 L360,70', 'M210,150 L360,230',
+    'M360,70 L510,150', 'M360,230 L510,150',
+    'M510,150 L660,70', 'M510,150 L660,150', 'M510,150 L660,230',
+  ];
+  return (
+    <svg className="netmap" viewBox="0 0 720 300" role="img" aria-label="Mixnet routing map from agent through entry gateway, mix layers, and exit to RPC and oracle sources">
+      {paths.map((d, i) => (
+        <path key={i} d={d} className={`netpath ${live ? 'live' : ''}`} />
+      ))}
+      {live && paths.slice(0, 5).map((d, i) => (
+        <circle key={`p${i}`} r="4" className="packet">
+          <animateMotion dur={`${2.6 + i * 0.35}s`} repeatCount="indefinite" path={d} />
+        </circle>
+      ))}
+      {nodes.map((n) => (
+        <g key={n.label}>
+          <rect x={n.x - 34} y={n.y - 22} width="68" height="44" className={`netnode ${n.label === 'ENTRY' ? 'bootstrap' : ''} ${live ? 'live' : ''}`} />
+          <text x={n.x} y={n.y - 2} className="netlabel">{n.label}</text>
+          <text x={n.x} y={n.y + 13} className="netsub">{n.sub}</text>
+        </g>
+      ))}
+    </svg>
+  );
+}
+
 export default function App() {
   const fwRef = useRef(new EgressFirewall());
   const [tunnel, setTunnel] = useState<'down' | 'starting' | 'ready' | 'error'>('down');
@@ -158,6 +197,17 @@ export default function App() {
         </aside>
       </section>
 
+      <section className="routemap reveal d3">
+        <div className="routemap-head">
+          <span className="num">ROUTE</span>
+          <p>One egress path. Entry bootstrap is clearnet by protocol design and labelled as such. Everything after it is mixnet, or refused.</p>
+        </div>
+        <NetworkMap tunnel={tunnel} />
+        <div className="route-strip mono">
+          <span>agent</span><i>→</i><span className="warn">entry · clearnet</span><i>→</i><span>mix layers · sphinx + cover</span><i>→</i><span>exit gateway</span><i>→</i><span>rpc a · rpc b · oracle</span><i>→</i><span className="pass">integrity gate</span><i>→</i><span>sign</span>
+        </div>
+      </section>
+
       <section className="row-section">
         <div>
           <span className="num">01</span>
@@ -247,7 +297,7 @@ export default function App() {
               ? `Policy allows ${amount} tBNB${policyDecision.requiresApproval ? ' with human approval' : ''}.`
               : `Policy blocks: ${policyDecision.reason}.`}
           </p>
-          <p className="muted">Daily cap {formatEther(parseEther('0.05'))} tBNB. Approval threshold 0.005 tBNB. Chain locked to BSC testnet.</p>
+          <p className="muted">Daily cap {formatEther(parseEther('0.05'))} tBNB . Approval threshold 0.005 tBNB. Chain locked to BSC testnet.</p>
           <div className="controls" style={{ marginTop: 18 }}>
             <button disabled={busy || !policyDecision.allowed} onClick={async () => {
               setBusy(true);
@@ -282,7 +332,7 @@ export default function App() {
       </section>
 
       <footer>
-        <span>EgressProof, built for the Nym track. Design system in DESIGN.md, Stitch taste methodology.</span>
+        <span>EgressProof. Private network egress, trustworthy data, verifiable evidence for BNB Chain agents.</span>
         <span className="mono">anchor 0xD2eCC45C17668Fc74E5E3EAfd276B32956b1bA2f</span>
       </footer>
     </div>
