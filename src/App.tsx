@@ -88,7 +88,9 @@ export default function App() {
   const [anchorChain, setAnchorChain] = useState<'bsc' | 'opbnb'>('bsc');
   const [walletAddr, setWalletAddr] = useState<string | null>(null);
   const [walletChain, setWalletChain] = useState<string | null>(null);
-  const [view, setView] = useState<number | 'how'>(0);
+  const [view, setView] = useState<number>(0);
+  const [panel, setPanel] = useState<null | 'how' | 'fund'>(null);
+  const [panelMin, setPanelMin] = useState(false);
 
   const say = (m: string) => setLog((l) => [...l.slice(-40), `[${new Date().toLocaleTimeString('en-GB')}] ${m}`]);
 
@@ -358,9 +360,9 @@ export default function App() {
       <header className="topbar">
         <div className="wordmark">Egress<span>Proof</span></div>
         <nav className="topnav mono">
-          <a href="#how-it-works" onClick={(e) => { e.preventDefault(); setView('how'); }}>How It Works</a>
+          <a href="#how-it-works" onClick={(e) => { e.preventDefault(); setPanel('how'); setPanelMin(false); }}>How It Works</a>
           <a href="#step-evidence" onClick={(e) => { e.preventDefault(); if (tunnel === 'ready') setView(4); }}>Evidence</a>
-          <a href="#step-fund" onClick={(e) => { e.preventDefault(); setView(5); }}>Fund</a>
+          <a href="#step-fund" onClick={(e) => { e.preventDefault(); setPanel('fund'); setPanelMin(false); }}>Fund</a>
         </nav>
         <button className={walletAddr ? 'ghost' : ''} onClick={connectInjectedWallet} disabled={busyAction === 'connect wallet'}>
           {walletAddr ? `${walletAddr.slice(0, 6)}...${walletAddr.slice(-4)}${walletChain ? ` · chain ${parseInt(walletChain, 16)}` : ''}` : 'Connect Wallet'}
@@ -384,7 +386,7 @@ export default function App() {
         ].map((step, i) => {
           const unlocked = i === 0 || tunnel === 'ready';
           return (
-          <button key={step.n} disabled={!unlocked} onClick={() => setView(i)} className={`stepitem ${step.done ? 'done' : ''} ${view === i ? 'active' : ''}`}>
+          <button key={step.n} disabled={!unlocked} onClick={() => setView(Math.min(i, 4))} className={`stepitem ${step.done ? 'done' : ''} ${view === Math.min(i, 4) && i < 5 ? 'active' : ''}`}>
             <b>{step.done ? '✓' : step.n}</b><span>{step.label}</span>
           </button>
           );
@@ -450,8 +452,9 @@ export default function App() {
       </>)}
 
 
-      {view === 'how' && (
-      <section className="how" id="how-it-works">
+      {panel === 'how' && (
+      <section className={`how floatpanel ${panelMin ? 'minimized' : ''}`} id="how-it-works">
+        <div className="panelbar mono"><span>HOW IT WORKS</span><span className="panelbtns"><button aria-label="Minimize" onClick={() => setPanelMin((v) => !v)}>{panelMin ? '▢' : '—'}</button><button aria-label="Close" onClick={() => setPanel(null)}>×</button></span></div>
         <div className="routemap-head">
           <span className="num">HOW IT WORKS</span>
           <p>Four gates between an agent and a signature. Every gate can refuse. None of them can fall back to clearnet.</p>
@@ -680,8 +683,9 @@ export default function App() {
       </section>
       )}
 
-      {view === 5 && (
-      <section className="row-section">
+      {panel === 'fund' && (
+      <section className={`row-section floatpanel ${panelMin ? 'minimized' : ''}`}>
+        <div className="panelbar mono"><span>FUND</span><span className="panelbtns"><button aria-label="Minimize" onClick={() => setPanelMin((v) => !v)}>{panelMin ? '▢' : '—'}</button><button aria-label="Close" onClick={() => setPanel(null)}>×</button></span></div>
         <div>
           <span className="num" id="step-fund">05</span>
           <h2>Fund the agent, every BNB testnet</h2>
@@ -717,16 +721,16 @@ export default function App() {
       </section>
       )}
 
-      {view !== 'how' && (
+      {true && (
         <div className="wizardnav">
-          <button className="ghost" disabled={view === 0} onClick={() => setView((v) => (typeof v === 'number' && v > 0 ? v - 1 : v))}>Back</button>
-          <span className="mono muted">Step {typeof view === 'number' ? view + 1 : 1} of 6</span>
-          <button disabled={view === 5 || (view === 0 && tunnel !== 'ready')} onClick={() => setView((v) => (typeof v === 'number' && v < 5 ? v + 1 : v))}>
+          <button className="ghost" disabled={view === 0} onClick={() => setView((v) => (v > 0 ? v - 1 : v))}>Back</button>
+          <span className="mono muted">Step {view + 1} of 5</span>
+          <button disabled={view === 4 || (view === 0 && tunnel !== 'ready')} onClick={() => setView((v) => (v < 4 ? v + 1 : v))}>
             {view === 0 && tunnel !== 'ready' ? 'Start the tunnel to continue' : 'Next step'}
           </button>
         </div>
       )}
-      {view === 'how' && (
+      {panel === 'how' && (
         <div className="wizardnav">
           <button onClick={() => setView(0)}>Back to the flow</button>
         </div>
