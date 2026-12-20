@@ -326,6 +326,11 @@ export default function App() {
     <div className="wrap">
       <header className="topbar">
         <div className="wordmark">Egress<span>Proof</span></div>
+        <nav className="topnav mono">
+          <a href="#how-it-works">How It Works</a>
+          <a href="#evidence">Evidence</a>
+          <a href="#fund">Fund</a>
+        </nav>
         <div className="topmeta">
           <span>Track <b>Nym</b></span>
           <span>Chain <b>BSC testnet 97</b></span>
@@ -577,7 +582,7 @@ export default function App() {
 
       <section className="row-section">
         <div>
-          <span className="num">04</span>
+          <span className="num" id="evidence">04</span>
           <h2>Evidence anyone can verify</h2>
           <p className="desc">Flows, integrity checks, policy decisions, fail-closed events, and honest bootstrap disclosures in one report. Its hash anchors on BSC testnet.</p>
         </div>
@@ -612,7 +617,7 @@ export default function App() {
 
       <section className="row-section">
         <div>
-          <span className="num">05</span>
+          <span className="num" id="fund">05</span>
           <h2>Fund the agent, every BNB testnet</h2>
           <p className="desc">Claim tBNB on BSC testnet, bridge it to opBNB testnet, and check balances on both chains. Faucet claims open the official pages, captcha and anti-bot checks stay with the faucet by design.</p>
         </div>
