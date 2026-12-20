@@ -39,7 +39,7 @@ npm run typecheck
 npm run build
 ```
 
-21 unit tests cover policy decisions, integrity checks including a lying RPC at the same height, fail-closed refusal before tunnel setup, bypass guard, and report hashing.
+23 unit tests cover policy decisions, integrity checks including a lying RPC at the same height, fail-closed refusal before tunnel setup, bypass guard, and report hashing.
 
 ## Live mixnet probe
 

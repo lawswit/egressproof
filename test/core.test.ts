@@ -154,3 +154,16 @@ describe('feature pack', () => {
     expect(checkCrossSource(real, lyingSample(real)).pass).toBe(false);
   });
 });
+
+import { FUNDING_CHAINS, FAUCETS, BRIDGE_URL } from '../src/lib/funding';
+
+describe('funding routes', () => {
+  it('covers BSC and opBNB testnets with correct chain ids', () => {
+    expect(FUNDING_CHAINS.map((c) => c.chainId)).toEqual([97, 5611]);
+    expect(FUNDING_CHAINS[1].chainIdHex).toBe('0x15eb');
+  });
+  it('faucets and bridge point at official or docs-listed pages', () => {
+    expect(FAUCETS[0].url).toContain('bnbchain.org');
+    expect(BRIDGE_URL).toContain('opbnb-testnet-bridge.bnbchain.org');
+  });
+});

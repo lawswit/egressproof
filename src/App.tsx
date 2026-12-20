@@ -6,6 +6,7 @@ import { allPass, checkChainIdentity, checkContinuity, checkCrossSource, checkFr
 import { buildReport, hashReport, type EgressReport } from './lib/report';
 import { connectWallet, signAndBroadcastViaMixnet, anchorReportViaMixnet } from './lib/wallet';
 import { coverage, reportToMarkdown, lyingSample, POLICY_PRESETS, type PresetName } from './lib/features';
+import { FUNDING_CHAINS, FAUCETS, BRIDGE_URL, addChainToWallet, readBalance } from './lib/funding';
 import { computeGates, isValidAddress } from './lib/gating';
 import type { Address } from 'viem';
 
@@ -252,7 +253,7 @@ export default function App() {
           <div className="hero-facts reveal d3">
             <div><b>2</b><span>independent RPC sources</span></div>
             <div><b>0</b><span>clearnet fallback paths</span></div>
-            <div><b>21</b><span>unit tests passing</span></div>
+            <div><b>23</b><span>unit tests passing</span></div>
             <div><b>0xD2eC…bA2f</b><span>evidence anchor, BSC testnet</span></div>
           </div>
         </div>
@@ -468,6 +469,41 @@ export default function App() {
             </ul>
           )}
           <p className="muted" style={{ marginTop: 16 }}>First anchored report, id 0, verify returns true onchain. Mixnet routing protects network metadata. Onchain data remains public, and this page does not claim otherwise.</p>
+        </div>
+      </section>
+
+      <section className="row-section">
+        <div>
+          <span className="num">05</span>
+          <h2>Fund the agent, every BNB testnet</h2>
+          <p className="desc">Claim tBNB on BSC testnet, bridge it to opBNB testnet, and check balances on both chains. Faucet claims open the official pages, captcha and anti-bot checks stay with the faucet by design.</p>
+        </div>
+        <div>
+          <div className="controls">
+            {FUNDING_CHAINS.map((chain) => (
+              <button key={chain.chainId} className="ghost" onClick={async () => {
+                try { await addChainToWallet(chain); say(`${chain.name} (${chain.chainId}) added to wallet.`); }
+                catch (err) { say(`Add chain failed: ${err instanceof Error ? err.message : String(err)}`); }
+              }}>Add {chain.name} {chain.chainId}</button>
+            ))}
+            <button className="ghost" onClick={async () => {
+              const target = isValidAddress(recipient) ? recipient : '';
+              if (!target) { say('Enter a valid recipient address in section 03 first, balances are read for that address.'); return; }
+              for (const chain of FUNDING_CHAINS) {
+                try {
+                  const bal = await readBalance(chain, target);
+                  say(`Balance ${chain.name}: ${formatEther(bal)} tBNB for ${target.slice(0, 10)}...`);
+                } catch (err) { say(`Balance ${chain.name} failed: ${err instanceof Error ? err.message : String(err)}`); }
+              }
+            }}>Check balances, both chains</button>
+          </div>
+          <ul className="checks">
+            {FAUCETS.map((f) => (
+              <li key={f.url}><span className="tag pass">FAUCET</span><a href={f.url} target="_blank" rel="noreferrer">{f.name}</a><span className="muted">{f.note}</span></li>
+            ))}
+            <li><span className="tag pass">BRIDGE</span><a href={BRIDGE_URL} target="_blank" rel="noreferrer">opBNB testnet bridge, deposit</a><span className="muted">BSC testnet 97 to opBNB testnet 5611, official bridge. Withdrawal back has a challenge window.</span></li>
+          </ul>
+          <p className="hint mono">route: claim on 97, bridge to 5611, keep a little tBNB on 97 for bridge gas</p>
         </div>
       </section>
 
