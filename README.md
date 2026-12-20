@@ -69,3 +69,5 @@ Built with AI coding assistance. Architecture, track selection, security model, 
 - First anchored report: `evidence/live-probe-report.json`, SHA-256 `0xa654850ec6a43debf95d97044915bae76d8bcfdbf33f6e5967a9b1b6d5da5a0c`, anchor id 0, tx `0x4e2b38ccff285c06e6494063e164f3ad7e0ec3ff8a6ea553905b4a53bfa4e015`, onchain `verify(0, hash)` returns true.
 
 EvidenceAnchor source is verified exact match on Sourcify for BSC testnet chain 97: https://repo.sourcify.dev/contracts/full_match/97/0xD2eCC45C17668Fc74E5E3EAfd276B32956b1bA2f/
+
+EvidenceAnchor is deployed at the same address on BSC testnet 97 and opBNB testnet 5611. First report hash is anchored id 0 on both chains and verify returns true on both. Bridge deposit tx 0x52b5552e9b7d82fdd9b0a24a2cf73c9295e4a393399d1d9b3d29f3f3f389c1d3, opBNB deploy tx 0x56d2dfbe397eb5c6ea45374b9237c4b10f36b6705d650bfc5bd6bc627f2f7f9b, opBNB anchor tx 0xaaa2725e4965387d25be13109143aa8b9496c625162e0a2131d2d48d78cffbf6.

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { parseEther, formatEther } from 'viem';
 import { EgressFirewall, RPC_SOURCES, BSC_TESTNET_CHAIN_ID } from './lib/egress';
 import { evaluatePolicy } from './lib/policy';
@@ -70,6 +70,21 @@ export default function App() {
   const [history, setHistory] = useState<{ hash: string; at: string; anchored: boolean }[]>(() => {
     try { return JSON.parse(localStorage.getItem('egressproof-history') ?? '[]'); } catch { return []; }
   });
+  const [latencyRows, setLatencyRows] = useState<{ flow: string; mixnetMs: number; directMs: number }[]>([]);
+  const [allowlist, setAllowlist] = useState<string[]>(() => {
+    try { return JSON.parse(localStorage.getItem('egressproof-allowlist') ?? '[]'); } catch { return []; }
+  });
+  const [spentToday, setSpentToday] = useState<bigint>(() => {
+    try {
+      const raw = JSON.parse(localStorage.getItem('egressproof-spent') ?? '{}');
+      return raw.day === new Date().toISOString().slice(0, 10) ? BigInt(raw.wei ?? '0') : 0n;
+    } catch { return 0n; }
+  });
+  const [scheduled, setScheduled] = useState(false);
+  const [lang, setLang] = useState<'en' | 'id'>('en');
+  const [verifyId, setVerifyId] = useState('0');
+  const [verifyHash, setVerifyHash] = useState('');
+  const [tunnelMs, setTunnelMs] = useState<number | null>(null);
 
   const say = (m: string) => setLog((l) => [...l.slice(-40), `[${new Date().toLocaleTimeString('en-GB')}] ${m}`]);
 
@@ -80,28 +95,29 @@ export default function App() {
           maxPerTxWei: parseEther(maxPerTx || '0'),
           maxPerDayWei: parseEther('0.05'),
           approvalThresholdWei: parseEther(POLICY_PRESETS[preset].approvalAbove),
-          allowlist: recipient ? [recipient] : [],
+          allowlist: allowlist.length > 0 ? allowlist : recipient ? [recipient] : [],
           allowedChainId: BSC_TESTNET_CHAIN_ID,
         },
         {
           to: recipient || '0x0000000000000000000000000000000000000000',
           valueWei: parseEther(amount || '0'),
           chainId: BSC_TESTNET_CHAIN_ID,
-          spentTodayWei: 0n,
+          spentTodayWei: spentToday,
           humanApproved,
         },
       );
     } catch {
       return { allowed: false as const, reason: 'invalid amount' };
     }
-  }, [recipient, amount, maxPerTx, humanApproved, preset]);
+  }, [recipient, amount, maxPerTx, humanApproved, preset, allowlist, spentToday]);
 
   async function startTunnel() {
     setTunnel('starting');
     say('Starting Nym mixnet tunnel. Bootstrap topology and entry gateway are clearnet by protocol design and disclosed.');
+    const t0 = performance.now();
     try {
       await fwRef.current.setupTunnel((attempt, detail) => say(`Tunnel attempt ${attempt}/4: ${detail}`));
-      setTunnel('ready');
+      setTunnel('ready'); setTunnelMs(Math.round(performance.now() - t0));
       say('Tunnel ready. All application flows now route through mixnet or are refused.');
     } catch (err) {
       setTunnel('error');
@@ -173,6 +189,55 @@ export default function App() {
     a.download = 'egressproof-report.json';
     a.click();
     URL.revokeObjectURL(url);
+  }
+
+  useEffect(() => {
+    if (!scheduled || tunnel !== 'ready') return;
+    const id = setInterval(() => { void runIntegrityProbe(); }, 120_000);
+    say('Scheduled agent probe on: integrity rechecked every 2 minutes, failure stops signing.');
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scheduled, tunnel]);
+
+  function recordSpend(wei: bigint) {
+    setSpentToday((prev) => {
+      const next = prev + wei;
+      try { localStorage.setItem('egressproof-spent', JSON.stringify({ day: new Date().toISOString().slice(0, 10), wei: next.toString() })); } catch { /* ignore */ }
+      return next;
+    });
+  }
+
+  async function verifyAnchored() {
+    try {
+      const client = fwRef.current.clientFor(RPC_SOURCES[0]);
+      const abi = [{ type: 'function', name: 'verify', stateMutability: 'view', inputs: [{ name: 'id', type: 'uint256' }, { name: 'reportHash', type: 'bytes32' }], outputs: [{ type: 'bool' }] }] as const;
+      const ok = await client.readContract({ address: '0xD2eCC45C17668Fc74E5E3EAfd276B32956b1bA2f', abi, functionName: 'verify', args: [BigInt(verifyId || '0'), (verifyHash || reportHash) as `0x${string}`] });
+      say(ok ? `Onchain verify id ${verifyId}: MATCH. Report hash is anchored.` : `Onchain verify id ${verifyId}: NO MATCH.`);
+    } catch (err) { say(`Verify failed: ${err instanceof Error ? err.message : String(err)}`); }
+  }
+
+  function exportEvidencePage() {
+    if (!report || !reportHash) return;
+    const md = reportToMarkdown(report, reportHash);
+    const html = `<!doctype html><title>EgressProof evidence</title><body style="background:#0a0a0b;color:#ededeb;font-family:monospace;padding:40px"><h1>EgressProof evidence</h1><p>Verify: hash this report with SHA-256 and call verify(id, hash) on EvidenceAnchor 0xD2eCC45C17668Fc74E5E3EAfd276B32956b1bA2f, BSC testnet 97.</p><pre>${md.replace(/</g, '&lt;')}</pre></body>`;
+    const blob = new Blob([html], { type: 'text/html' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = 'egressproof-evidence.html'; a.click();
+    URL.revokeObjectURL(url);
+    say('Evidence page exported as standalone HTML.');
+  }
+
+  async function runDemoScript() {
+    const steps = [
+      'Demo: an agent must read BSC state without revealing its network position.',
+      'Demo: egress is mixnet or refusal. Bypass self-test proves no clearnet path.',
+      'Demo: integrity gate cross-checks two RPC sources. A lying RPC is refused.',
+      'Demo: policy gate enforces budget, allowlist, approval before signature.',
+      'Demo: evidence report hashes and anchors onchain for independent verification.',
+    ];
+    for (const step of steps) { say(step); await new Promise((r) => setTimeout(r, 900)); }
+    const r = fwRef.current.bypassSelfTest();
+    say(r.blocked ? `Demo bypass check PASS: ${r.detail}` : 'Demo bypass check FAIL');
   }
 
   function downloadMarkdown() {
@@ -272,6 +337,8 @@ export default function App() {
             <div><span>clearnet fallback</span><b>does not exist</b></div>
             <div><span>bootstrap</span><b>disclosed in report</b></div>
             <div><span>sign gate</span><b>integrity + policy</b></div>
+            <div><span>tunnel setup</span><b>{tunnelMs === null ? 'not measured' : `${(tunnelMs / 1000).toFixed(1)}s`}</b></div>
+            <div><span>spent today</span><b>{formatEther(spentToday)} tBNB</b></div>
           </div>
         </aside>
       </section>
@@ -286,7 +353,10 @@ export default function App() {
           <span>agent</span><i>→</i><span className="warn">entry · clearnet</span><i>→</i><span>mix layers · sphinx + cover</span><i>→</i><span>exit gateway</span><i>→</i><span>rpc a · rpc b · oracle</span><i>→</i><span className="pass">integrity gate</span><i>→</i><span>sign</span>
         </div>
         <div className="controls" style={{ marginTop: 8 }}>
-          <button onClick={runAgentMode} disabled={busyAction !== null || tunnel === 'starting'}>Agent mode: run full pipeline</button>
+          <button onClick={runAgentMode} disabled={busyAction !== null || tunnel === 'starting'}>{lang === 'id' ? 'Mode agent: jalankan pipeline' : 'Agent mode: run full pipeline'}</button>
+          <button className="ghost" onClick={runDemoScript}>{lang === 'id' ? 'Mode demo' : 'Demo script'}</button>
+          <button className="ghost" onClick={() => setScheduled((v) => !v)} disabled={tunnel !== 'ready'}>{scheduled ? 'Scheduled probe: on' : 'Scheduled probe: off'}</button>
+          <button className="ghost" onClick={() => setLang((v) => (v === 'en' ? 'id' : 'en'))}>{lang === 'en' ? 'Bahasa Indonesia' : 'English'}</button>
           <span className="mono muted">mixnet coverage {cov.pct}% · {cov.mixnet} mixnet flows · {cov.bootstrap} disclosed bootstrap</span>
         </div>
         <div className="coveragebar"><i style={{ width: `${cov.pct}%` }} /></div>
@@ -390,6 +460,7 @@ export default function App() {
             setBusyAction('latency');
             try {
               const rows = await fwRef.current.latencyComparison();
+              setLatencyRows(rows);
               for (const r of rows) say(`Latency ${r.flow}: mixnet ${r.mixnetMs}ms vs direct ${r.directMs}ms.`);
             } catch (err) {
               say(`Latency comparison refused or failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -397,6 +468,20 @@ export default function App() {
           }}>Latency, three flows</button>
         </div>
         {tunnel !== 'ready' && <p className="hint mono">locked: routing evidence needs the tunnel, bypass self-test works anytime</p>}
+        {latencyRows.length > 0 && (
+          <div className="latchart">
+            {latencyRows.map((r) => {
+              const max = Math.max(r.mixnetMs, r.directMs, 1);
+              return (
+                <div key={r.flow} className="latrow mono">
+                  <span>{r.flow}</span>
+                  <div><i className="mix" style={{ width: `${(r.mixnetMs / max) * 100}%` }} /><b>mixnet {r.mixnetMs}ms</b></div>
+                  <div><i className="dir" style={{ width: `${(r.directMs / max) * 100}%` }} /><b>direct {r.directMs}ms</b></div>
+                </div>
+              );
+            })}
+          </div>
+        )}
         </div>
       </section>
 
@@ -412,6 +497,18 @@ export default function App() {
               <button key={name} className={preset === name ? '' : 'ghost'} onClick={() => { setPreset(name); setMaxPerTx(POLICY_PRESETS[name].maxPerTx); say(`Policy preset applied: ${POLICY_PRESETS[name].label}, max ${POLICY_PRESETS[name].maxPerTx} tBNB, approval above ${POLICY_PRESETS[name].approvalAbove} tBNB.`); }}>{POLICY_PRESETS[name].label}</button>
             ))}
           </div>
+          <div className="controls" style={{ marginBottom: 14 }}>
+            <button className="ghost" disabled={!isValidAddress(recipient)} onClick={() => {
+              setAllowlist((prev) => {
+                const next = [...new Set([...prev, recipient])];
+                try { localStorage.setItem('egressproof-allowlist', JSON.stringify(next)); } catch { /* ignore */ }
+                return next;
+              });
+              say(`Allowlist updated: ${recipient} added.`);
+            }}>Add recipient to allowlist</button>
+            <button className="ghost" disabled={allowlist.length === 0} onClick={() => { setAllowlist([]); try { localStorage.removeItem('egressproof-allowlist'); } catch { /* ignore */ } say('Allowlist cleared.'); }}>Clear allowlist ({allowlist.length})</button>
+          </div>
+          {allowlist.length > 0 && <p className="mono muted">allowlist: {allowlist.map((a) => `${a.slice(0, 10)}...`).join(' · ')}</p>}
           <div className="policy-grid">
             <div><label>Recipient allowlist</label><input value={recipient} onChange={(e) => setRecipient(e.target.value)} placeholder="0x..." /></div>
             <div><label>Amount, tBNB</label><input value={amount} onChange={(e) => setAmount(e.target.value)} /></div>
@@ -435,7 +532,7 @@ export default function App() {
                 const from = await connectWallet();
                 say(`Wallet connected ${from}. Signing locally, broadcast egresses through mixnet only.`);
                 const hash = await signAndBroadcastViaMixnet(fwRef.current, { from, to: recipient as Address, valueWei: parseEther(amount || '0') });
-                setLastTx(hash);
+                setLastTx(hash); recordSpend(parseEther(amount || '0'));
                 say(`Broadcast through mixnet, tx ${hash}`);
               } catch (err) {
                 say(`Broadcast refused or failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -457,6 +554,12 @@ export default function App() {
             <button className="ghost" onClick={downloadReport} disabled={!gates.downloadReport}>Download JSON</button>
             <button className="ghost" onClick={downloadMarkdown} disabled={!gates.downloadReport}>Export routing report .md</button>
             <button className="ghost" onClick={anchorCurrentReport} disabled={!reportHash || tunnel !== 'ready' || busyAction !== null}>Anchor hash via mixnet</button>
+            <button className="ghost" onClick={exportEvidencePage} disabled={!gates.downloadReport}>Export evidence page</button>
+          </div>
+          <div className="policy-grid" style={{ marginTop: 18 }}>
+            <div><label>Anchor id</label><input value={verifyId} onChange={(e) => setVerifyId(e.target.value)} /></div>
+            <div><label>Report hash to verify</label><input value={verifyHash} onChange={(e) => setVerifyHash(e.target.value)} placeholder={reportHash || '0x...'} /></div>
+            <div><label>Onchain check</label><button className="ghost" onClick={verifyAnchored} disabled={tunnel !== 'ready'}>Verify anchored hash</button></div>
           </div>
           {!gates.generateReport && !report && <p className="hint mono">locked: run the integrity probe first, a report needs evidence</p>}
           {reportHash && <p className="hashline mono">SHA-256 <b>{reportHash}</b></p>}
@@ -468,7 +571,7 @@ export default function App() {
               ))}
             </ul>
           )}
-          <p className="muted" style={{ marginTop: 16 }}>First anchored report, id 0, verify returns true onchain. Mixnet routing protects network metadata. Onchain data remains public, and this page does not claim otherwise.</p>
+          <p className="muted" style={{ marginTop: 16 }}>First anchored report, id 0, verify returns true on BSC testnet and opBNB testnet, same anchor address on both chains. Mixnet routing protects network metadata. Onchain data remains public, and this page does not claim otherwise.</p>
         </div>
       </section>
 
