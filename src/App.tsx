@@ -81,7 +81,7 @@ export default function App() {
     } catch { return 0n; }
   });
   const [scheduled, setScheduled] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
+  
   const [verifyId, setVerifyId] = useState('0');
   const [verifyHash, setVerifyHash] = useState('');
   const [tunnelMs, setTunnelMs] = useState<number | null>(null);
@@ -200,24 +200,25 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scheduled, tunnel]);
 
+  const [toastLabel, setToastLabel] = useState<string | null>(null);
+  const toastBusy = busyAction !== null || tunnel === 'starting';
+
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
     const onClick = (event: MouseEvent) => {
       const btn = (event.target as HTMLElement).closest('button');
       if (!btn || btn.disabled) return;
-      const label = btn.textContent?.trim() || 'Action';
-      setToast(`Memproses: ${label}...`);
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(() => setToast(null), 3500);
+      setToastLabel(btn.textContent?.trim() || 'Action');
     };
     document.addEventListener('click', onClick, true);
-    return () => { document.removeEventListener('click', onClick, true); if (timer) clearTimeout(timer); };
+    return () => document.removeEventListener('click', onClick, true);
   }, []);
 
   useEffect(() => {
-    if (busyAction) setToast(`Memproses: ${busyAction}... jangan klik tombol lain dulu`);
-    else setToast((prev) => (prev?.startsWith('Memproses:') && !prev.includes('...') ? prev : null));
-  }, [busyAction]);
+    if (toastBusy) return;
+    if (!toastLabel) return;
+    const timer = setTimeout(() => setToastLabel(null), 1600);
+    return () => clearTimeout(timer);
+  }, [toastBusy, toastLabel]);
 
   function recordSpend(wei: bigint) {
     setSpentToday((prev) => {
@@ -248,6 +249,8 @@ export default function App() {
   }
 
   async function runDemoScript() {
+    setBusyAction('demo script');
+    try {
     const steps = [
       'Demo: an agent must read BSC state without revealing its network position.',
       'Demo: egress is mixnet or refusal. Bypass self-test proves no clearnet path.',
@@ -258,6 +261,7 @@ export default function App() {
     for (const step of steps) { say(step); await new Promise((r) => setTimeout(r, 900)); }
     const r = fwRef.current.bypassSelfTest();
     say(r.blocked ? `Demo bypass check PASS: ${r.detail}` : 'Demo bypass check FAIL');
+    } finally { setBusyAction(null); }
   }
 
   function downloadMarkdown() {
@@ -280,12 +284,15 @@ export default function App() {
   }
 
   async function runAgentMode() {
+    setBusyAction('agent mode');
+    try {
     say('Agent mode: running the full pipeline gate by gate.');
     if (tunnel !== 'ready') { await startTunnel(); }
     await runIntegrityProbe();
     say('Agent mode: probe done. Routing evidence and policy gates are next in sections 02 and 03.');
     await generateReport();
     say('Agent mode: report generated. Broadcast and anchor still require wallet signature, by design.');
+    } finally { setBusyAction(null); }
   }
 
   async function anchorCurrentReport() {
@@ -544,10 +551,10 @@ export default function App() {
           <label className="approve"><input type="checkbox" checked={humanApproved} onChange={(e) => setHumanApproved(e.target.checked)} /> Human approval for spends above {POLICY_PRESETS[preset].approvalAbove} tBNB</label>
           <p className="muted">Daily cap {formatEther(parseEther('0.05'))} tBNB . Approval threshold {POLICY_PRESETS[preset].approvalAbove} tBNB. Chain locked to BSC testnet.</p>
           <ul className="checks" style={{ marginTop: 18 }}>
-            <li><span className={`tag ${tunnel === 'ready' ? 'pass' : 'fail'}`}>{tunnel === 'ready' ? 'PASS' : 'LOCKED'}</span><span>Tunnel ready</span><span className="muted">{tunnel === 'ready' ? 'mixnet egress live' : 'klik Start Nym tunnel di atas, tunggu ready'}</span></li>
-            <li><span className={`tag ${checks.length > 0 && allPass(checks) ? 'pass' : 'fail'}`}>{checks.length > 0 && allPass(checks) ? 'PASS' : 'LOCKED'}</span><span>Integrity probe pass dan fresh</span><span className="muted">{checks.length === 0 ? 'jalankan Run integrity probe di section 01' : allPass(checks) ? 'fresh 5 menit, lewat itu probe ulang' : 'ada check gagal, agent tidak boleh sign'}</span></li>
-            <li><span className={`tag ${isValidAddress(recipient) ? 'pass' : 'fail'}`}>{isValidAddress(recipient) ? 'PASS' : 'LOCKED'}</span><span>Recipient valid</span><span className="muted">{isValidAddress(recipient) ? recipient.slice(0, 14) + '...' : 'isi alamat 42 karakter'}</span></li>
-            <li><span className={`tag ${policyDecision.allowed ? 'pass' : 'fail'}`}>{policyDecision.allowed ? 'PASS' : 'LOCKED'}</span><span>Policy mengizinkan</span><span className="muted">{policyDecision.allowed ? 'budget, allowlist, approval lolos' : policyDecision.reason}</span></li>
+            <li><span className={`tag ${tunnel === 'ready' ? 'pass' : 'fail'}`}>{tunnel === 'ready' ? 'PASS' : 'LOCKED'}</span><span>Tunnel ready</span><span className="muted">{tunnel === 'ready' ? 'mixnet egress live' : 'click Start Nym tunnel above and wait for ready'}</span></li>
+            <li><span className={`tag ${checks.length > 0 && allPass(checks) ? 'pass' : 'fail'}`}>{checks.length > 0 && allPass(checks) ? 'PASS' : 'LOCKED'}</span><span>Integrity probe passed and fresh</span><span className="muted">{checks.length === 0 ? 'run the integrity probe in section 01' : allPass(checks) ? 'fresh for 5 minutes, then rerun the probe' : 'a check failed, the agent must not sign'}</span></li>
+            <li><span className={`tag ${isValidAddress(recipient) ? 'pass' : 'fail'}`}>{isValidAddress(recipient) ? 'PASS' : 'LOCKED'}</span><span>Recipient valid</span><span className="muted">{isValidAddress(recipient) ? recipient.slice(0, 14) + '...' : 'enter a 42 character address'}</span></li>
+            <li><span className={`tag ${policyDecision.allowed ? 'pass' : 'fail'}`}>{policyDecision.allowed ? 'PASS' : 'LOCKED'}</span><span>Policy allows the spend</span><span className="muted">{policyDecision.allowed ? 'budget, allowlist, and approval passed' : policyDecision.reason}</span></li>
           </ul>
           {gates.broadcastBlockReason && <p className="hint mono">broadcast locked: {gates.broadcastBlockReason}</p>}
           <div className="controls" style={{ marginTop: 18 }}>
@@ -638,9 +645,14 @@ export default function App() {
         </div>
       </section>
 
-      {toast && (
-        <div className="toast mono" role="status" aria-live="polite">
-          <span className="spinner" /> {toast}
+      {(toastBusy || toastLabel) && (
+        <div className={`toast mono ${toastBusy ? 'busy' : 'done'}`} role="status" aria-live="polite">
+          {toastBusy ? <span className="spinner" /> : <span className="toastcheck">✓</span>}
+          <span>
+            <b>{toastBusy ? 'Working' : 'Done'}</b>
+            <small>{toastBusy ? `${toastLabel ?? busyAction ?? 'Starting tunnel'} is running. This stays until it finishes.` : toastLabel}</small>
+          </span>
+          {toastBusy && <i className="toastbar"><i /></i>}
         </div>
       )}
 
