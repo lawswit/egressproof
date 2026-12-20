@@ -328,8 +328,8 @@ export default function App() {
         <div className="wordmark">Egress<span>Proof</span></div>
         <nav className="topnav mono">
           <a href="#how-it-works">How It Works</a>
-          <a href="#evidence">Evidence</a>
-          <a href="#fund">Fund</a>
+          <a href="#step-evidence">Evidence</a>
+          <a href="#step-fund">Fund</a>
         </nav>
         <div className="topmeta">
           <span>Track <b>Nym</b></span>
@@ -338,7 +338,23 @@ export default function App() {
         </div>
       </header>
 
-      <section className="hero">
+
+      <nav className="stepper mono" aria-label="Process steps">
+        {[
+          { n: 1, label: 'Tunnel', href: '#top', done: tunnel === 'ready', active: tunnel !== 'ready' },
+          { n: 2, label: 'Integrity probe', href: '#step-probe', done: checks.length > 0 && allPass(checks), active: tunnel === 'ready' && checks.length === 0 },
+          { n: 3, label: 'Routing evidence', href: '#step-routing', done: latencyRows.length > 0, active: checks.length > 0 && latencyRows.length === 0 },
+          { n: 4, label: 'Policy', href: '#step-policy', done: policyDecision.allowed && isValidAddress(recipient), active: checks.length > 0 && !policyDecision.allowed },
+          { n: 5, label: 'Broadcast', href: '#step-policy', done: lastTx !== null, active: gates.broadcast },
+          { n: 6, label: 'Evidence', href: '#step-evidence', done: report !== null, active: gates.generateReport && report === null },
+        ].map((step) => (
+          <a key={step.n} href={step.href} className={`stepitem ${step.done ? 'done' : ''} ${step.active ? 'active' : ''}`}>
+            <b>{step.done ? '✓' : step.n}</b><span>{step.label}</span>
+          </a>
+        ))}
+      </nav>
+
+      <section className="hero" id="top">
         <div>
           <p className="kicker reveal">BNB Chain Privacy Hackathon</p>
           <h1 className="reveal d1">Traffic through the mixnet<span className="inline-chip">NYM</span><br /><em>or it does not leave.</em></h1>
@@ -427,7 +443,7 @@ export default function App() {
 
       <section className="row-section">
         <div>
-          <span className="num">01</span>
+          <span className="num" id="step-probe">01</span>
           <h2>Prove the data, not just the route</h2>
           <p className="desc">Block samples from two independent BSC RPC sources, both through mixnet. Chain identity, freshness, same-height hash agreement, and parent continuity must all pass.</p>
         </div>
@@ -467,7 +483,7 @@ export default function App() {
 
       <section className="row-section">
         <div>
-          <span className="num">02</span>
+          <span className="num" id="step-routing">02</span>
           <h2>Routing evidence a judge can rerun</h2>
           <p className="desc">Source IP seen by an echo service with and without mixnet, a bypass prevention self-test, and latency for three real flows. Bootstrap flows are disclosed, never hidden.</p>
         </div>
@@ -519,7 +535,7 @@ export default function App() {
 
       <section className="row-section">
         <div>
-          <span className="num">03</span>
+          <span className="num" id="step-policy">03</span>
           <h2>Policy before signature</h2>
           <p className="desc">Budget, daily cap, recipient allowlist, chain lock, and a human approval threshold, enforced before broadcast. Signing stays in your wallet. Egress is mixnet or refusal.</p>
         </div>
@@ -582,7 +598,7 @@ export default function App() {
 
       <section className="row-section">
         <div>
-          <span className="num" id="evidence">04</span>
+          <span className="num" id="step-evidence">04</span>
           <h2>Evidence anyone can verify</h2>
           <p className="desc">Flows, integrity checks, policy decisions, fail-closed events, and honest bootstrap disclosures in one report. Its hash anchors on BSC testnet.</p>
         </div>
@@ -617,7 +633,7 @@ export default function App() {
 
       <section className="row-section">
         <div>
-          <span className="num" id="fund">05</span>
+          <span className="num" id="step-fund">05</span>
           <h2>Fund the agent, every BNB testnet</h2>
           <p className="desc">Claim tBNB on BSC testnet, bridge it to opBNB testnet, and check balances on both chains. Faucet claims open the official pages, captcha and anti-bot checks stay with the faucet by design.</p>
         </div>

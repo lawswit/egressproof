@@ -158,3 +158,10 @@ a { color: var(--amber); }
 .topnav a:hover { color: var(--amber); }
 html { scroll-behavior: smooth; }
 @media (max-width: 900px) { .topnav { order: 3; width: 100%; } }
+.stepper { position: sticky; top: 0; z-index: 40; display: flex; gap: 8px; flex-wrap: wrap; background: rgba(10,10,11,0.94); border-bottom: 1px solid var(--line); padding: 14px 0; margin-bottom: 8px; }
+.stepitem { display: flex; align-items: center; gap: 9px; color: var(--muted); text-decoration: none; border: 1px solid var(--line); padding: 8px 13px; }
+.stepitem b { display: grid; place-items: center; width: 22px; height: 22px; border: 1px solid var(--line); border-radius: 50%; font-size: 12px; }
+.stepitem.active { color: var(--bone); border-color: var(--amber); }
+.stepitem.active b { background: var(--amber); color: #0a0a0b; border-color: var(--amber); }
+.stepitem.done { color: var(--bone); }
+.stepitem.done b { border-color: #2f7d4f; color: #4cc38a; }
