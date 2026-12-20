@@ -179,3 +179,6 @@ html { scroll-behavior: smooth; }
 .floatpanel .how-grid article:nth-child(even) { padding-left: 0; border-left: none; }
 .floatpanel.row-section { display: block; }
 @media (max-width: 900px) { .floatpanel { right: 12px; bottom: 12px; } }
+.row-section, .routemap { opacity: 0.25; transform: translateY(24px); transition: opacity 0.7s cubic-bezier(0.22,1,0.36,1), transform 0.7s cubic-bezier(0.22,1,0.36,1); }
+.row-section.inview, .routemap.inview { opacity: 1; transform: none; }
+.hero { min-height: 72vh; display: grid; align-content: center; }

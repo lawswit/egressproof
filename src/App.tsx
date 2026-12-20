@@ -253,6 +253,15 @@ export default function App() {
     } finally { setBusyAction(null); }
   }
 
+  useEffect(() => {
+    const els = document.querySelectorAll('.row-section, .routemap, .how');
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) if (e.isIntersecting) e.target.classList.add('inview');
+    }, { threshold: 0.12 });
+    els.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, []);
+
   function recordSpend(wei: bigint) {
     setSpentToday((prev) => {
       const next = prev + wei;
@@ -361,7 +370,7 @@ export default function App() {
         <div className="wordmark">Egress<span>Proof</span></div>
         <nav className="topnav mono">
           <a href="#how-it-works" onClick={(e) => { e.preventDefault(); setPanel('how'); setPanelMin(false); }}>How It Works</a>
-          <a href="#step-evidence" onClick={(e) => { e.preventDefault(); if (tunnel === 'ready') setView(4); }}>Evidence</a>
+          <a href="#step-evidence" onClick={(e) => { e.preventDefault(); document.getElementById('step-evidence')?.scrollIntoView({ behavior: 'smooth' }); }}>Evidence</a>
           <a href="#step-fund" onClick={(e) => { e.preventDefault(); setPanel('fund'); setPanelMin(false); }}>Fund</a>
         </nav>
         <button className={walletAddr ? 'ghost' : ''} onClick={connectInjectedWallet} disabled={busyAction === 'connect wallet'}>
@@ -384,16 +393,15 @@ export default function App() {
           { n: 5, label: 'Broadcast', href: '#step-policy', done: lastTx !== null, active: gates.broadcast },
           { n: 6, label: 'Evidence', href: '#step-evidence', done: report !== null, active: gates.generateReport && report === null },
         ].map((step, i) => {
-          const unlocked = i === 0 || tunnel === 'ready';
+          const unlocked = true;
           return (
-          <button key={step.n} disabled={!unlocked} onClick={() => setView(Math.min(i, 4))} className={`stepitem ${step.done ? 'done' : ''} ${view === Math.min(i, 4) && i < 5 ? 'active' : ''}`}>
+          <button key={step.n} disabled={!unlocked} onClick={() => document.getElementById(['top','step-probe','step-routing','step-policy','step-policy','step-evidence'][i])?.scrollIntoView({ behavior: 'smooth' })} className={`stepitem ${step.done ? 'done' : ''} ${step.active ? 'active' : ''}`}>
             <b>{step.done ? '✓' : step.n}</b><span>{step.label}</span>
           </button>
           );
         })}
       </nav>
 
-      {view === 0 && (<>
       <section className="hero" id="top">
         <div>
           <p className="kicker reveal">BNB Chain Privacy Hackathon</p>
@@ -449,7 +457,6 @@ export default function App() {
         </div>
         <div className="coveragebar"><i style={{ width: `${cov.pct}%` }} /></div>
       </section>
-      </>)}
 
 
       {panel === 'how' && (
@@ -485,7 +492,6 @@ export default function App() {
       </section>
       )}
 
-      {view === 1 && (
       <section className="row-section">
         <div>
           <span className="num" id="step-probe">01</span>
@@ -525,9 +531,7 @@ export default function App() {
           </ul>
         </div>
       </section>
-      )}
 
-      {view === 2 && (
       <section className="row-section">
         <div>
           <span className="num" id="step-routing">02</span>
@@ -579,9 +583,7 @@ export default function App() {
         )}
         </div>
       </section>
-      )}
 
-      {view === 3 && (
       <section className="row-section">
         <div>
           <span className="num" id="step-policy">03</span>
@@ -644,9 +646,7 @@ export default function App() {
           </div>
         </div>
       </section>
-      )}
 
-      {view === 4 && (
       <section className="row-section">
         <div>
           <span className="num" id="step-evidence">04</span>
@@ -681,7 +681,6 @@ export default function App() {
           <p className="muted" style={{ marginTop: 16 }}>First anchored report, id 0, verify returns true on BSC testnet and opBNB testnet, same anchor address on both chains. Mixnet routing protects network metadata. Onchain data remains public, and this page does not claim otherwise.</p>
         </div>
       </section>
-      )}
 
       {panel === 'fund' && (
       <section className={`row-section floatpanel ${panelMin ? 'minimized' : ''}`}>
@@ -719,21 +718,6 @@ export default function App() {
           <p className="hint mono">route: claim on 97, bridge to 5611, keep a little tBNB on 97 for bridge gas</p>
         </div>
       </section>
-      )}
-
-      {true && (
-        <div className="wizardnav">
-          <button className="ghost" disabled={view === 0} onClick={() => setView((v) => (v > 0 ? v - 1 : v))}>Back</button>
-          <span className="mono muted">Step {view + 1} of 5</span>
-          <button disabled={view === 4 || (view === 0 && tunnel !== 'ready')} onClick={() => setView((v) => (v < 4 ? v + 1 : v))}>
-            {view === 0 && tunnel !== 'ready' ? 'Start the tunnel to continue' : 'Next step'}
-          </button>
-        </div>
-      )}
-      {panel === 'how' && (
-        <div className="wizardnav">
-          <button onClick={() => setView(0)}>Back to the flow</button>
-        </div>
       )}
 
       {(toastBusy || toastLabel) && (
