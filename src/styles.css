@@ -165,3 +165,7 @@ html { scroll-behavior: smooth; }
 .stepitem.active b { background: var(--amber); color: #0a0a0b; border-color: var(--amber); }
 .stepitem.done { color: var(--bone); }
 .stepitem.done b { border-color: #2f7d4f; color: #4cc38a; }
+.stepitem { background: transparent; font: inherit; cursor: pointer; }
+.stepitem:disabled { opacity: 0.35; cursor: not-allowed; }
+.wizardnav { display: flex; align-items: center; justify-content: space-between; gap: 20px; border-top: 1px solid var(--line); padding: 28px 0 8px; margin-top: 12px; }
+.row-section, .how, .hero { animation: rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }

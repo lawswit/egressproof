@@ -88,6 +88,7 @@ export default function App() {
   const [anchorChain, setAnchorChain] = useState<'bsc' | 'opbnb'>('bsc');
   const [walletAddr, setWalletAddr] = useState<string | null>(null);
   const [walletChain, setWalletChain] = useState<string | null>(null);
+  const [view, setView] = useState<number | 'how'>(0);
 
   const say = (m: string) => setLog((l) => [...l.slice(-40), `[${new Date().toLocaleTimeString('en-GB')}] ${m}`]);
 
@@ -120,7 +121,7 @@ export default function App() {
     const t0 = performance.now();
     try {
       await fwRef.current.setupTunnel((attempt, detail) => say(`Tunnel attempt ${attempt}/4: ${detail}`));
-      setTunnel('ready'); setTunnelMs(Math.round(performance.now() - t0));
+      setTunnel('ready'); setTunnelMs(Math.round(performance.now() - t0)); setView(1);
       say('Tunnel ready. All application flows now route through mixnet or are refused.');
     } catch (err) {
       setTunnel('error');
@@ -357,9 +358,9 @@ export default function App() {
       <header className="topbar">
         <div className="wordmark">Egress<span>Proof</span></div>
         <nav className="topnav mono">
-          <a href="#how-it-works">How It Works</a>
-          <a href="#step-evidence">Evidence</a>
-          <a href="#step-fund">Fund</a>
+          <a href="#how-it-works" onClick={(e) => { e.preventDefault(); setView('how'); }}>How It Works</a>
+          <a href="#step-evidence" onClick={(e) => { e.preventDefault(); if (tunnel === 'ready') setView(4); }}>Evidence</a>
+          <a href="#step-fund" onClick={(e) => { e.preventDefault(); setView(5); }}>Fund</a>
         </nav>
         <button className={walletAddr ? 'ghost' : ''} onClick={connectInjectedWallet} disabled={busyAction === 'connect wallet'}>
           {walletAddr ? `${walletAddr.slice(0, 6)}...${walletAddr.slice(-4)}${walletChain ? ` · chain ${parseInt(walletChain, 16)}` : ''}` : 'Connect Wallet'}
@@ -380,13 +381,17 @@ export default function App() {
           { n: 4, label: 'Policy', href: '#step-policy', done: policyDecision.allowed && isValidAddress(recipient), active: checks.length > 0 && !policyDecision.allowed },
           { n: 5, label: 'Broadcast', href: '#step-policy', done: lastTx !== null, active: gates.broadcast },
           { n: 6, label: 'Evidence', href: '#step-evidence', done: report !== null, active: gates.generateReport && report === null },
-        ].map((step) => (
-          <a key={step.n} href={step.href} className={`stepitem ${step.done ? 'done' : ''} ${step.active ? 'active' : ''}`}>
+        ].map((step, i) => {
+          const unlocked = i === 0 || tunnel === 'ready';
+          return (
+          <button key={step.n} disabled={!unlocked} onClick={() => setView(i)} className={`stepitem ${step.done ? 'done' : ''} ${view === i ? 'active' : ''}`}>
             <b>{step.done ? '✓' : step.n}</b><span>{step.label}</span>
-          </a>
-        ))}
+          </button>
+          );
+        })}
       </nav>
 
+      {view === 0 && (<>
       <section className="hero" id="top">
         <div>
           <p className="kicker reveal">BNB Chain Privacy Hackathon</p>
@@ -442,8 +447,10 @@ export default function App() {
         </div>
         <div className="coveragebar"><i style={{ width: `${cov.pct}%` }} /></div>
       </section>
+      </>)}
 
 
+      {view === 'how' && (
       <section className="how" id="how-it-works">
         <div className="routemap-head">
           <span className="num">HOW IT WORKS</span>
@@ -473,7 +480,9 @@ export default function App() {
         </div>
         <p className="how-note mono">fail-closed means failure stops the agent. it never reroutes around the mixnet.</p>
       </section>
+      )}
 
+      {view === 1 && (
       <section className="row-section">
         <div>
           <span className="num" id="step-probe">01</span>
@@ -513,7 +522,9 @@ export default function App() {
           </ul>
         </div>
       </section>
+      )}
 
+      {view === 2 && (
       <section className="row-section">
         <div>
           <span className="num" id="step-routing">02</span>
@@ -565,7 +576,9 @@ export default function App() {
         )}
         </div>
       </section>
+      )}
 
+      {view === 3 && (
       <section className="row-section">
         <div>
           <span className="num" id="step-policy">03</span>
@@ -628,7 +641,9 @@ export default function App() {
           </div>
         </div>
       </section>
+      )}
 
+      {view === 4 && (
       <section className="row-section">
         <div>
           <span className="num" id="step-evidence">04</span>
@@ -663,7 +678,9 @@ export default function App() {
           <p className="muted" style={{ marginTop: 16 }}>First anchored report, id 0, verify returns true on BSC testnet and opBNB testnet, same anchor address on both chains. Mixnet routing protects network metadata. Onchain data remains public, and this page does not claim otherwise.</p>
         </div>
       </section>
+      )}
 
+      {view === 5 && (
       <section className="row-section">
         <div>
           <span className="num" id="step-fund">05</span>
@@ -698,6 +715,22 @@ export default function App() {
           <p className="hint mono">route: claim on 97, bridge to 5611, keep a little tBNB on 97 for bridge gas</p>
         </div>
       </section>
+      )}
+
+      {view !== 'how' && (
+        <div className="wizardnav">
+          <button className="ghost" disabled={view === 0} onClick={() => setView((v) => (typeof v === 'number' && v > 0 ? v - 1 : v))}>Back</button>
+          <span className="mono muted">Step {typeof view === 'number' ? view + 1 : 1} of 6</span>
+          <button disabled={view === 5 || (view === 0 && tunnel !== 'ready')} onClick={() => setView((v) => (typeof v === 'number' && v < 5 ? v + 1 : v))}>
+            {view === 0 && tunnel !== 'ready' ? 'Start the tunnel to continue' : 'Next step'}
+          </button>
+        </div>
+      )}
+      {view === 'how' && (
+        <div className="wizardnav">
+          <button onClick={() => setView(0)}>Back to the flow</button>
+        </div>
+      )}
 
       {(toastBusy || toastLabel) && (
         <div className={`toast mono ${toastBusy ? 'busy' : 'done'}`} role="status" aria-live="polite">
