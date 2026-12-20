@@ -543,6 +543,12 @@ export default function App() {
           </p>
           <label className="approve"><input type="checkbox" checked={humanApproved} onChange={(e) => setHumanApproved(e.target.checked)} /> Human approval for spends above {POLICY_PRESETS[preset].approvalAbove} tBNB</label>
           <p className="muted">Daily cap {formatEther(parseEther('0.05'))} tBNB . Approval threshold {POLICY_PRESETS[preset].approvalAbove} tBNB. Chain locked to BSC testnet.</p>
+          <ul className="checks" style={{ marginTop: 18 }}>
+            <li><span className={`tag ${tunnel === 'ready' ? 'pass' : 'fail'}`}>{tunnel === 'ready' ? 'PASS' : 'LOCKED'}</span><span>Tunnel ready</span><span className="muted">{tunnel === 'ready' ? 'mixnet egress live' : 'klik Start Nym tunnel di atas, tunggu ready'}</span></li>
+            <li><span className={`tag ${checks.length > 0 && allPass(checks) ? 'pass' : 'fail'}`}>{checks.length > 0 && allPass(checks) ? 'PASS' : 'LOCKED'}</span><span>Integrity probe pass dan fresh</span><span className="muted">{checks.length === 0 ? 'jalankan Run integrity probe di section 01' : allPass(checks) ? 'fresh 5 menit, lewat itu probe ulang' : 'ada check gagal, agent tidak boleh sign'}</span></li>
+            <li><span className={`tag ${isValidAddress(recipient) ? 'pass' : 'fail'}`}>{isValidAddress(recipient) ? 'PASS' : 'LOCKED'}</span><span>Recipient valid</span><span className="muted">{isValidAddress(recipient) ? recipient.slice(0, 14) + '...' : 'isi alamat 42 karakter'}</span></li>
+            <li><span className={`tag ${policyDecision.allowed ? 'pass' : 'fail'}`}>{policyDecision.allowed ? 'PASS' : 'LOCKED'}</span><span>Policy mengizinkan</span><span className="muted">{policyDecision.allowed ? 'budget, allowlist, approval lolos' : policyDecision.reason}</span></li>
+          </ul>
           {gates.broadcastBlockReason && <p className="hint mono">broadcast locked: {gates.broadcastBlockReason}</p>}
           <div className="controls" style={{ marginTop: 18 }}>
             <button disabled={!gates.broadcast} onClick={async () => {
