@@ -19,11 +19,13 @@
     "@nymproject/mix-websocket": "^0.3.7",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "three": "^0.169.0",
     "viem": "^2.58.14"
   },
   "devDependencies": {
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.169.0",
     "@vitejs/plugin-react": "^6.3.1",
     "typescript": "^7.1.2",
     "vite": "^8.4.4",

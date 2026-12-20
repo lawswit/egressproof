@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+const MixnetScene = lazy(() => import('./lib/MixnetScene'));
 import { parseEther, formatEther } from 'viem';
 import { EgressFirewall, RPC_SOURCES, BSC_TESTNET_CHAIN_ID } from './lib/egress';
 import { evaluatePolicy } from './lib/policy';
@@ -444,6 +445,9 @@ export default function App() {
           <span className="num">ROUTE</span>
           <p>One egress path. Entry bootstrap is clearnet by protocol design and labelled as such. Everything after it is mixnet, or refused.</p>
         </div>
+        <Suspense fallback={<div className="mixnet3d mono muted">loading 3D mixnet...</div>}>
+          <MixnetScene live={tunnel === 'ready'} />
+        </Suspense>
         <NetworkMap tunnel={tunnel} />
         <div className="route-strip mono">
           <span>agent</span><i>→</i><span className="warn">entry · clearnet</span><i>→</i><span>mix layers · sphinx + cover</span><i>→</i><span>exit gateway</span><i>→</i><span>rpc a · rpc b · oracle</span><i>→</i><span className="pass">integrity gate</span><i>→</i><span>sign</span>
