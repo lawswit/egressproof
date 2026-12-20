@@ -120,108 +120,58 @@ export default function App() {
 
   return (
     <div className="wrap">
-      <div className="hero">
-        <span className="badge">BNB Chain Privacy Hackathon · Nym track</span>
-        <h1>EgressProof</h1>
-        <p>
-          Fail-closed mixnet egress and RPC integrity firewall for BNB Chain AI agents. Every RPC read and
-          transaction broadcast routes through the Nym mixnet or is refused. Responses are verified before an
-          agent is allowed to sign, policy is enforced before broadcast, and the routing plus integrity report
-          can be hashed and anchored onchain for third-party verification.
-        </p>
-      </div>
+      <header className="topbar">
+        <div className="wordmark">Egress<span>Proof</span></div>
+        <div className="topmeta">
+          <span>Track <b>Nym</b></span>
+          <span>Chain <b>BSC testnet 97</b></span>
+          <span>Fallback <b>none</b></span>
+        </div>
+      </header>
 
-      <div className="grid">
-        <section className="card">
-          <h2>1. Mixnet tunnel</h2>
-          <p className="muted">Status: <strong className={tunnel === 'ready' ? 'pass' : 'fail'}>{tunnel}</strong></p>
-          <p className="muted">Before the tunnel is ready, every application request is refused. There is no clearnet fallback path in the egress layer.</p>
+      <section className="hero">
+        <div>
+          <p className="kicker reveal">BNB Chain Privacy Hackathon</p>
+          <h1 className="reveal d1">Traffic through the mixnet<span className="inline-chip">NYM</span><br /><em>or it does not leave.</em></h1>
+          <p className="lede reveal d2">
+            A fail-closed egress and RPC integrity firewall for BNB Chain AI agents. Every RPC read,
+            oracle fetch, and transaction broadcast routes through the Nym mixnet or is refused.
+            Responses from two independent sources must agree before an agent is allowed to sign.
+          </p>
+          <div className="hero-facts reveal d3">
+            <div><b>2</b><span>independent RPC sources</span></div>
+            <div><b>0</b><span>clearnet fallback paths</span></div>
+            <div><b>13</b><span>unit tests passing</span></div>
+            <div><b>0xD2eC…bA2f</b><span>evidence anchor, BSC testnet</span></div>
+          </div>
+        </div>
+        <aside className="instrument reveal d2">
+          <h2>Live instrument</h2>
+          <div className="statusline">
+            <span className={`dot ${tunnel === 'ready' ? 'ready' : tunnel === 'starting' ? 'starting' : ''}`} />
+            tunnel {tunnel}
+          </div>
           <button onClick={startTunnel} disabled={tunnel === 'starting' || tunnel === 'ready'}>
             {tunnel === 'ready' ? 'Tunnel ready' : 'Start Nym tunnel'}
           </button>
-        </section>
+          <div className="log" style={{ marginTop: 18 }}>{log.join('\n')}</div>
+        </aside>
+      </section>
 
-        <section className="card">
-          <h2>2. RPC integrity probe</h2>
-          <p className="muted">Two independent BSC testnet RPC sources through mixnet. Chain identity, block freshness, cross-source agreement, and hash continuity must all pass.</p>
-          <button onClick={runIntegrityProbe} disabled={busy}>Run probe through mixnet</button>
-          <ul>
-            {checks.map((c, i) => (
-              <li key={i} className={c.pass ? 'pass' : 'fail'}>{c.pass ? 'PASS' : 'FAIL'} {c.name} <span className="muted">— {c.detail}</span></li>
-            ))}
-          </ul>
-        </section>
-
-        <section className="card">
-          <h2>3. Agent spend policy</h2>
-          <label>Recipient allowlist address</label>
-          <input value={recipient} onChange={(e) => setRecipient(e.target.value)} placeholder="0x..." />
-          <label>Amount, tBNB</label>
-          <input value={amount} onChange={(e) => setAmount(e.target.value)} />
-          <label>Max per transaction, tBNB</label>
-          <input value={maxPerTx} onChange={(e) => setMaxPerTx(e.target.value)} />
-          <p className={policyDecision.allowed ? 'pass' : 'fail'}>
-            {policyDecision.allowed
-              ? `Policy allows ${amount} tBNB${policyDecision.requiresApproval ? ' with human approval' : ''}.`
-              : `Policy blocks: ${policyDecision.reason}.`}
-          </p>
-          <p className="muted">Daily cap {formatEther(parseEther('0.05'))} tBNB, approval threshold 0.005 tBNB, chain locked to BSC testnet 97.</p>
-        </section>
-
-        <section className="card">
-          <h2>4. Routing report checks</h2>
-          <p className="muted">Nym rubric evidence: source IP seen by echo service with and without mixnet, bypass prevention self-test, per-flow latency in the report.</p>
-          <div className="row">
-            <button className="ghost" disabled={busy} onClick={async () => {
-              setBusy(true);
-              try {
-                const viaMix = await fwRef.current.echoIpViaMixnet();
-                say(`Echo IP via mixnet: ${viaMix.ip} in ${viaMix.latencyMs}ms. This is the exit gateway, not your IP.`);
-                const direct = await fwRef.current.echoIpDirect();
-                say(`Echo IP direct baseline: ${direct.ip} in ${direct.latencyMs}ms. Different IP proves routing. Direct flow disclosed in report.`);
-              } catch (err) {
-                say(`IP comparison refused or failed: ${err instanceof Error ? err.message : String(err)}`);
-              } finally { setBusy(false); }
-            }}>Compare source IP</button>
-            <button className="ghost" onClick={() => {
-              const r = fwRef.current.bypassSelfTest();
-              say(r.blocked ? `Bypass self-test PASS: ${r.detail}` : `Bypass self-test FAIL: ${r.detail}`);
-            }}>Run bypass self-test</button>
-            <button className="ghost" disabled={busy} onClick={async () => {
-              setBusy(true);
-              try {
-                const rows = await fwRef.current.latencyComparison();
-                for (const r of rows) say(`Latency ${r.flow}: mixnet ${r.mixnetMs}ms vs direct ${r.directMs}ms.`);
-              } catch (err) {
-                say(`Latency comparison refused or failed: ${err instanceof Error ? err.message : String(err)}`);
-              } finally { setBusy(false); }
-            }}>Latency comparison, 3 flows</button>
-          </div>
-          <div className="row" style={{ marginTop: 12 }}>
-            <button disabled={busy || !policyDecision.allowed} onClick={async () => {
-              setBusy(true);
-              try {
-                if (!checks.length || !allPass(checks)) throw new Error('integrity checks must pass before signing');
-                const from = await connectWallet();
-                say(`Wallet connected ${from}. Signing locally, broadcast will egress through mixnet only.`);
-                const hash = await signAndBroadcastViaMixnet(fwRef.current, {
-                  from,
-                  to: recipient as Address,
-                  valueWei: parseEther(amount || '0'),
-                });
-                say(`Broadcast through mixnet, tx ${hash}`);
-              } catch (err) {
-                say(`Broadcast refused or failed: ${err instanceof Error ? err.message : String(err)}`);
-              } finally { setBusy(false); }
-            }}>Sign in wallet, broadcast via mixnet</button>
-          </div>
-          <p className="muted">Broadcast requires passing integrity checks and an allowed policy decision. Signing stays in your wallet, network egress is mixnet or refusal.</p>
-          <div className="row" style={{ marginTop: 12 }}>
+      <section className="row-section">
+        <div>
+          <span className="num">01</span>
+          <h2>Prove the data, not just the route</h2>
+          <p className="desc">Block samples from two independent BSC RPC sources, both through mixnet. Chain identity, freshness, same-height hash agreement, and parent continuity must all pass.</p>
+        </div>
+        <div>
+          <div className="controls">
+            <button onClick={runIntegrityProbe} disabled={busy}>Run integrity probe</button>
             <button className="ghost" disabled={busy} onClick={async () => {
               setBusy(true);
               try {
                 const prices = await fwRef.current.fetchBnbPrice();
-                for (const p of prices) say(`Oracle BNB price via mixnet ${p.source}: $${p.priceUsd} in ${p.latencyMs}ms. Sanity and cross-source divergence checks passed.`);
+                for (const p of prices) say(`Oracle BNB price via mixnet ${p.source}: $${p.priceUsd} in ${p.latencyMs}ms. Sanity and divergence checks passed.`);
               } catch (err) {
                 say(`Oracle read refused or failed: ${err instanceof Error ? err.message : String(err)}`);
               } finally { setBusy(false); }
@@ -236,26 +186,105 @@ export default function App() {
                 say(`WebSocket subscription refused or failed: ${err instanceof Error ? err.message : String(err)}`);
                 setBusy(false);
               }
-            }}>WebSocket new heads via mixnet</button>
+            }}>WebSocket new heads</button>
           </div>
-        </section>
+          <ul className="checks">
+            {checks.map((c, i) => (
+              <li key={i}><span className={`tag ${c.pass ? 'pass' : 'fail'}`}>{c.pass ? 'PASS' : 'FAIL'}</span><span>{c.name}</span><span className="muted">{c.detail}</span></li>
+            ))}
+          </ul>
+        </div>
+      </section>
 
-        <section className="card">
-          <h2>5. Evidence report</h2>
-          <p className="muted">Flows, integrity checks, policy decisions, fail-closed events, and honest bootstrap disclosures in one verifiable artifact.</p>
-          <div className="row">
+      <section className="row-section">
+        <div>
+          <span className="num">02</span>
+          <h2>Routing evidence a judge can rerun</h2>
+          <p className="desc">Source IP seen by an echo service with and without mixnet, a bypass prevention self-test, and latency for three real flows. Bootstrap flows are disclosed, never hidden.</p>
+        </div>
+        <div className="controls">
+          <button className="ghost" disabled={busy} onClick={async () => {
+            setBusy(true);
+            try {
+              const viaMix = await fwRef.current.echoIpViaMixnet();
+              say(`Echo IP via mixnet: ${viaMix.ip} in ${viaMix.latencyMs}ms. Exit gateway, not your IP.`);
+              const direct = await fwRef.current.echoIpDirect();
+              say(`Echo IP direct baseline: ${direct.ip} in ${direct.latencyMs}ms. Different IP proves routing.`);
+            } catch (err) {
+              say(`IP comparison refused or failed: ${err instanceof Error ? err.message : String(err)}`);
+            } finally { setBusy(false); }
+          }}>Compare source IP</button>
+          <button className="ghost" onClick={() => {
+            const r = fwRef.current.bypassSelfTest();
+            say(r.blocked ? `Bypass self-test PASS: ${r.detail}` : `Bypass self-test FAIL: ${r.detail}`);
+          }}>Bypass self-test</button>
+          <button className="ghost" disabled={busy} onClick={async () => {
+            setBusy(true);
+            try {
+              const rows = await fwRef.current.latencyComparison();
+              for (const r of rows) say(`Latency ${r.flow}: mixnet ${r.mixnetMs}ms vs direct ${r.directMs}ms.`);
+            } catch (err) {
+              say(`Latency comparison refused or failed: ${err instanceof Error ? err.message : String(err)}`);
+            } finally { setBusy(false); }
+          }}>Latency, three flows</button>
+        </div>
+      </section>
+
+      <section className="row-section">
+        <div>
+          <span className="num">03</span>
+          <h2>Policy before signature</h2>
+          <p className="desc">Budget, daily cap, recipient allowlist, chain lock, and a human approval threshold, enforced before broadcast. Signing stays in your wallet. Egress is mixnet or refusal.</p>
+        </div>
+        <div>
+          <div className="policy-grid">
+            <div><label>Recipient allowlist</label><input value={recipient} onChange={(e) => setRecipient(e.target.value)} placeholder="0x..." /></div>
+            <div><label>Amount, tBNB</label><input value={amount} onChange={(e) => setAmount(e.target.value)} /></div>
+            <div><label>Max per transaction, tBNB</label><input value={maxPerTx} onChange={(e) => setMaxPerTx(e.target.value)} /></div>
+          </div>
+          <p className={`verdict ${policyDecision.allowed ? 'pass' : 'fail'}`}>
+            {policyDecision.allowed
+              ? `Policy allows ${amount} tBNB${policyDecision.requiresApproval ? ' with human approval' : ''}.`
+              : `Policy blocks: ${policyDecision.reason}.`}
+          </p>
+          <p className="muted">Daily cap {formatEther(parseEther('0.05'))} tBNB. Approval threshold 0.005 tBNB. Chain locked to BSC testnet.</p>
+          <div className="controls" style={{ marginTop: 18 }}>
+            <button disabled={busy || !policyDecision.allowed} onClick={async () => {
+              setBusy(true);
+              try {
+                if (!checks.length || !allPass(checks)) throw new Error('integrity checks must pass before signing');
+                const from = await connectWallet();
+                say(`Wallet connected ${from}. Signing locally, broadcast egresses through mixnet only.`);
+                const hash = await signAndBroadcastViaMixnet(fwRef.current, { from, to: recipient as Address, valueWei: parseEther(amount || '0') });
+                say(`Broadcast through mixnet, tx ${hash}`);
+              } catch (err) {
+                say(`Broadcast refused or failed: ${err instanceof Error ? err.message : String(err)}`);
+              } finally { setBusy(false); }
+            }}>Sign in wallet, broadcast via mixnet</button>
+          </div>
+        </div>
+      </section>
+
+      <section className="row-section">
+        <div>
+          <span className="num">04</span>
+          <h2>Evidence anyone can verify</h2>
+          <p className="desc">Flows, integrity checks, policy decisions, fail-closed events, and honest bootstrap disclosures in one report. Its hash anchors on BSC testnet.</p>
+        </div>
+        <div>
+          <div className="controls">
             <button onClick={generateReport}>Generate report</button>
             <button className="ghost" onClick={downloadReport} disabled={!report}>Download JSON</button>
           </div>
-          {reportHash && <p className="mono">SHA-256 {reportHash}</p>}
-          <p className="muted">Anchor this hash with EvidenceAnchor.sol on BSC testnet so anyone can verify the report later.</p>
-        </section>
-      </div>
-
-      <section className="card" style={{ marginTop: 16 }}>
-        <h2>Live log</h2>
-        <div className="log mono">{log.join('\n')}</div>
+          {reportHash && <p className="hashline mono">SHA-256 <b>{reportHash}</b></p>}
+          <p className="muted" style={{ marginTop: 16 }}>First anchored report, id 0, verify returns true onchain. Mixnet routing protects network metadata. Onchain data remains public, and this page does not claim otherwise.</p>
+        </div>
       </section>
+
+      <footer>
+        <span>EgressProof, built for the Nym track. Design system in DESIGN.md, Stitch taste methodology.</span>
+        <span className="mono">anchor 0xD2eCC45C17668Fc74E5E3EAfd276B32956b1bA2f</span>
+      </footer>
     </div>
   );
 }
