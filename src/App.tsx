@@ -86,6 +86,8 @@ export default function App() {
   const [verifyHash, setVerifyHash] = useState('');
   const [tunnelMs, setTunnelMs] = useState<number | null>(null);
   const [anchorChain, setAnchorChain] = useState<'bsc' | 'opbnb'>('bsc');
+  const [walletAddr, setWalletAddr] = useState<string | null>(null);
+  const [walletChain, setWalletChain] = useState<string | null>(null);
 
   const say = (m: string) => setLog((l) => [...l.slice(-40), `[${new Date().toLocaleTimeString('en-GB')}] ${m}`]);
 
@@ -220,6 +222,34 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [toastBusy, toastLabel]);
 
+  async function connectInjectedWallet() {
+    const eth = (globalThis as { ethereum?: { request: (a: { method: string; params?: unknown[] }) => Promise<unknown>; on?: (e: string, cb: (...a: unknown[]) => void) => void } }).ethereum;
+    if (!eth) { say('No injected wallet found. Install or unlock a browser wallet, then connect again.'); return; }
+    setBusyAction('connect wallet');
+    try {
+      const accounts = (await eth.request({ method: 'eth_requestAccounts' })) as string[];
+      const addr = accounts?.[0];
+      if (!addr) throw new Error('wallet returned no account');
+      setWalletAddr(addr);
+      say(`Wallet connected ${addr}. Adding BSC testnet automatically.`);
+      await addChainToWallet(FUNDING_CHAINS[0]);
+      try {
+        await eth.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: '0x61' }] });
+      } catch { /* user may stay on current chain */ }
+      const chainId = (await eth.request({ method: 'eth_chainId' })) as string;
+      setWalletChain(chainId);
+      say(chainId === '0x61' ? 'Wallet on BSC testnet 97, ready.' : `Wallet connected on chain ${chainId}. Switch to BSC testnet 97 before broadcast.`);
+      eth.on?.('accountsChanged', (...a: unknown[]) => {
+        const next = (a[0] as string[] | undefined)?.[0] ?? null;
+        setWalletAddr(next);
+        say(next ? `Wallet account changed ${next}.` : 'Wallet disconnected.');
+      });
+      eth.on?.('chainChanged', (...a: unknown[]) => setWalletChain(String(a[0])));
+    } catch (err) {
+      say(`Connect wallet failed: ${err instanceof Error ? err.message : String(err)}`);
+    } finally { setBusyAction(null); }
+  }
+
   function recordSpend(wei: bigint) {
     setSpentToday((prev) => {
       const next = prev + wei;
@@ -331,6 +361,9 @@ export default function App() {
           <a href="#step-evidence">Evidence</a>
           <a href="#step-fund">Fund</a>
         </nav>
+        <button className={walletAddr ? 'ghost' : ''} onClick={connectInjectedWallet} disabled={busyAction === 'connect wallet'}>
+          {walletAddr ? `${walletAddr.slice(0, 6)}...${walletAddr.slice(-4)}${walletChain ? ` · chain ${parseInt(walletChain, 16)}` : ''}` : 'Connect Wallet'}
+        </button>
         <div className="topmeta">
           <span>Track <b>Nym</b></span>
           <span>Chain <b>BSC testnet 97</b></span>
