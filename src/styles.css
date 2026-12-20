@@ -141,3 +141,6 @@ button:disabled { opacity: 0.28; border-style: dashed; }
 .latrow i.dir { background: #3a3a42; }
 .latrow b { font-weight: 400; color: var(--bone); }
 a { color: var(--amber); }
+.toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 50; display: flex; align-items: center; gap: 12px; background: var(--panel); color: var(--bone); border: 1px solid var(--amber); padding: 14px 20px; box-shadow: 8px 8px 0 rgba(217,164,4,0.12); max-width: min(92vw, 560px); }
+.spinner { width: 16px; height: 16px; flex: none; border: 2px solid var(--line); border-top-color: var(--amber); border-radius: 50%; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }

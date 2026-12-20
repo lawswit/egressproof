@@ -81,7 +81,7 @@ export default function App() {
     } catch { return 0n; }
   });
   const [scheduled, setScheduled] = useState(false);
-  const [lang, setLang] = useState<'en' | 'id'>('en');
+  const [toast, setToast] = useState<string | null>(null);
   const [verifyId, setVerifyId] = useState('0');
   const [verifyHash, setVerifyHash] = useState('');
   const [tunnelMs, setTunnelMs] = useState<number | null>(null);
@@ -199,6 +199,25 @@ export default function App() {
     return () => clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scheduled, tunnel]);
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const onClick = (event: MouseEvent) => {
+      const btn = (event.target as HTMLElement).closest('button');
+      if (!btn || btn.disabled) return;
+      const label = btn.textContent?.trim() || 'Action';
+      setToast(`Memproses: ${label}...`);
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => setToast(null), 3500);
+    };
+    document.addEventListener('click', onClick, true);
+    return () => { document.removeEventListener('click', onClick, true); if (timer) clearTimeout(timer); };
+  }, []);
+
+  useEffect(() => {
+    if (busyAction) setToast(`Memproses: ${busyAction}... jangan klik tombol lain dulu`);
+    else setToast((prev) => (prev?.startsWith('Memproses:') && !prev.includes('...') ? prev : null));
+  }, [busyAction]);
 
   function recordSpend(wei: bigint) {
     setSpentToday((prev) => {
@@ -354,10 +373,10 @@ export default function App() {
           <span>agent</span><i>→</i><span className="warn">entry · clearnet</span><i>→</i><span>mix layers · sphinx + cover</span><i>→</i><span>exit gateway</span><i>→</i><span>rpc a · rpc b · oracle</span><i>→</i><span className="pass">integrity gate</span><i>→</i><span>sign</span>
         </div>
         <div className="controls" style={{ marginTop: 8 }}>
-          <button onClick={runAgentMode} disabled={busyAction !== null || tunnel === 'starting'}>{lang === 'id' ? 'Mode agent: jalankan pipeline' : 'Agent mode: run full pipeline'}</button>
-          <button className="ghost" onClick={runDemoScript}>{lang === 'id' ? 'Mode demo' : 'Demo script'}</button>
+          <button onClick={runAgentMode} disabled={busyAction !== null || tunnel === 'starting'}>Agent mode: run full pipeline</button>
+          <button className="ghost" onClick={runDemoScript}>Demo script</button>
           <button className="ghost" onClick={() => setScheduled((v) => !v)} disabled={tunnel !== 'ready'}>{scheduled ? 'Scheduled probe: on' : 'Scheduled probe: off'}</button>
-          <button className="ghost" onClick={() => setLang((v) => (v === 'en' ? 'id' : 'en'))}>{lang === 'en' ? 'Bahasa Indonesia' : 'English'}</button>
+
           <span className="mono muted">mixnet coverage {cov.pct}% · {cov.mixnet} mixnet flows · {cov.bootstrap} disclosed bootstrap</span>
         </div>
         <div className="coveragebar"><i style={{ width: `${cov.pct}%` }} /></div>
@@ -612,6 +631,12 @@ export default function App() {
           <p className="hint mono">route: claim on 97, bridge to 5611, keep a little tBNB on 97 for bridge gas</p>
         </div>
       </section>
+
+      {toast && (
+        <div className="toast mono" role="status" aria-live="polite">
+          <span className="spinner" /> {toast}
+        </div>
+      )}
 
       <footer>
         <span>EgressProof. Private network egress, trustworthy data, verifiable evidence for BNB Chain agents.</span>
