@@ -90,7 +90,6 @@ export default function App() {
   const [anchorChain, setAnchorChain] = useState<'bsc' | 'opbnb'>('bsc');
   const [walletAddr, setWalletAddr] = useState<string | null>(null);
   const [walletChain, setWalletChain] = useState<string | null>(null);
-  const [view, setView] = useState<number>(0);
   const [panel, setPanel] = useState<null | 'how' | 'fund'>(null);
   const [panelMin, setPanelMin] = useState(false);
 
@@ -125,7 +124,7 @@ export default function App() {
     const t0 = performance.now();
     try {
       await fwRef.current.setupTunnel((attempt, detail) => say(`Tunnel attempt ${attempt}/4: ${detail}`));
-      setTunnel('ready'); setTunnelMs(Math.round(performance.now() - t0)); setView(1);
+      setTunnel('ready'); setTunnelMs(Math.round(performance.now() - t0));
       say('Tunnel ready. All application flows now route through mixnet or are refused.');
     } catch (err) {
       setTunnel('error');
