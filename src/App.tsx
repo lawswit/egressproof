@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 const MixnetScene = lazy(() => import('./lib/MixnetScene'));
+const ShaderHero = lazy(() => import('./lib/ShaderHero'));
 import { parseEther, formatEther } from 'viem';
 import { EgressFirewall, RPC_SOURCES, BSC_TESTNET_CHAIN_ID } from './lib/egress';
 import { evaluatePolicy } from './lib/policy';
@@ -404,6 +405,7 @@ export default function App() {
       </nav>
 
       <section className="hero" id="top">
+        <Suspense fallback={null}><ShaderHero /></Suspense>
         <div>
           <p className="kicker reveal">BNB Chain Privacy Hackathon</p>
           <h1 className="reveal d1">Traffic through the mixnet<span className="inline-chip">NYM</span><br /><em>or it does not leave.</em></h1>
@@ -734,6 +736,15 @@ export default function App() {
           {toastBusy && <i className="toastbar"><i /></i>}
         </div>
       )}
+
+      <section className="cta">
+        <p className="kicker">Run it yourself</p>
+        <h2>Private egress. Honest data.<br /><em>Proof anyone can verify.</em></h2>
+        <div className="controls">
+          <button onClick={() => document.getElementById('top')?.scrollIntoView({ behavior: 'smooth' })}>Start the tunnel</button>
+          <button className="ghost" onClick={() => { setPanel('how'); setPanelMin(false); }}>How it works</button>
+        </div>
+      </section>
 
       <footer>
         <span>EgressProof. Private network egress, trustworthy data, verifiable evidence for BNB Chain agents.</span>
