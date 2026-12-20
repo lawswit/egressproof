@@ -75,7 +75,7 @@ footer { border-top: 1px solid var(--line); padding-top: 24px; color: var(--mute
 
 .reveal { animation: rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .reveal.d1 { animation-delay: 0.08s; } .reveal.d2 { animation-delay: 0.16s; } .reveal.d3 { animation-delay: 0.24s; }
-@keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes rise { from { transform: translateY(10px); } to { transform: none; } }
 
 @media (max-width: 900px) {
   .hero { grid-template-columns: 1fr; gap: 40px; padding: 48px 0 40px; }
@@ -113,3 +113,9 @@ body { background-image: linear-gradient(rgba(237,237,234,0.025) 1px, transparen
 .log { min-height: 180px; }
 button:disabled { opacity: 0.28; border-style: dashed; }
 .mono, input, .checks li, .statusline { letter-spacing: 0; }
+
+.readout { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 6px; }
+.readout div { display: flex; justify-content: space-between; gap: 20px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.readout span { color: var(--muted); }
+.readout b { font-weight: 400; color: var(--bone); text-align: right; }
+.log { min-height: 140px; }

@@ -37,7 +37,7 @@ function NetworkMap({ tunnel }: { tunnel: string }) {
       ))}
       {nodes.map((n) => (
         <g key={n.label}>
-          <rect x={n.x - 34} y={n.y - 22} width="68" height="44" className={`netnode ${n.label === 'ENTRY' ? 'bootstrap' : ''} ${live ? 'live' : ''}`} />
+          <rect x={n.x - 52} y={n.y - 24} width="104" height="48" className={`netnode ${n.label === 'ENTRY' ? 'bootstrap' : ''} ${live ? 'live' : ''}`} />
           <text x={n.x} y={n.y - 2} className="netlabel">{n.label}</text>
           <text x={n.x} y={n.y + 13} className="netsub">{n.sub}</text>
         </g>
@@ -194,6 +194,12 @@ export default function App() {
             {tunnel === 'ready' ? 'Tunnel ready' : 'Start Nym tunnel'}
           </button>
           <div className="log" style={{ marginTop: 18 }}>{log.join('\n')}</div>
+          <div className="readout mono">
+            <div><span>egress</span><b>{tunnel === 'ready' ? 'mixnet only' : 'refused'}</b></div>
+            <div><span>clearnet fallback</span><b>does not exist</b></div>
+            <div><span>bootstrap</span><b>disclosed in report</b></div>
+            <div><span>sign gate</span><b>integrity + policy</b></div>
+          </div>
         </aside>
       </section>
 
