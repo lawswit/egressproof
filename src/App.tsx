@@ -284,6 +284,11 @@ export default function App() {
         <div className="route-strip mono">
           <span>agent</span><i>→</i><span className="warn">entry · clearnet</span><i>→</i><span>mix layers · sphinx + cover</span><i>→</i><span>exit gateway</span><i>→</i><span>rpc a · rpc b · oracle</span><i>→</i><span className="pass">integrity gate</span><i>→</i><span>sign</span>
         </div>
+        <div className="controls" style={{ marginTop: 8 }}>
+          <button onClick={runAgentMode} disabled={busyAction !== null || tunnel === 'starting'}>Agent mode: run full pipeline</button>
+          <span className="mono muted">mixnet coverage {cov.pct}% · {cov.mixnet} mixnet flows · {cov.bootstrap} disclosed bootstrap</span>
+        </div>
+        <div className="coveragebar"><i style={{ width: `${cov.pct}%` }} /></div>
       </section>
 
 

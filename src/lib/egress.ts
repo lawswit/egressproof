@@ -29,7 +29,7 @@ export class EgressFirewall {
       try {
         onAttempt?.(attempt, attempt === 1 ? 'selecting entry gateway' : 'previous gateway failed, selecting a new one');
         await setupMixTunnel({
-          forceTls: true,
+          forceTls: attempt % 2 === 1,
           connectTimeoutMs: 45_000,
           clientId: `egressproof-${Date.now()}-${attempt}`,
         });
