@@ -45,3 +45,34 @@ export async function signAndBroadcastViaMixnet(
   });
   return fw.broadcastRawTransaction(signed);
 }
+
+export const EVIDENCE_ANCHOR = '0xD2eCC45C17668Fc74E5E3EAfd276B32956b1bA2f' as const;
+const ANCHOR_ABI = [{
+  type: 'function', name: 'anchorReport', stateMutability: 'nonpayable',
+  inputs: [{ name: 'reportHash', type: 'bytes32' }], outputs: [{ name: 'id', type: 'uint256' }],
+}] as const;
+
+/** Sign an anchorReport call in the wallet, broadcast raw through mixnet. */
+export async function anchorReportViaMixnet(
+  fw: EgressFirewall,
+  args: { from: Address; reportHash: `0x${string}` },
+): Promise<`0x${string}`> {
+  const { encodeFunctionData } = await import('viem');
+  const readClient = fw.clientFor(RPC_SOURCES[0]);
+  const [nonce, gasPrice] = await Promise.all([
+    readClient.getTransactionCount({ address: args.from }),
+    readClient.getGasPrice(),
+  ]);
+  const wallet = createWalletClient({ chain: bscTestnet, transport: custom(injected() as never) });
+  const signed = await wallet.signTransaction({
+    account: args.from,
+    to: EVIDENCE_ANCHOR,
+    data: encodeFunctionData({ abi: ANCHOR_ABI, functionName: 'anchorReport', args: [args.reportHash] }),
+    value: 0n,
+    nonce,
+    gas: 120_000n,
+    gasPrice,
+    chainId: bscTestnet.id,
+  });
+  return fw.broadcastRawTransaction(signed);
+}

@@ -131,3 +131,5 @@ button:disabled { opacity: 0.28; border-style: dashed; }
 .how article p { color: var(--muted); line-height: 1.7; margin: 0; }
 .how-note { color: var(--amber); margin: 22px 0 0; }
 @media (max-width: 900px) { .how-grid { grid-template-columns: 1fr; } .how-grid article:nth-child(even) { padding-left: 0; border-left: none; } }
+.coveragebar { height: 6px; background: var(--panel); border: 1px solid var(--line); margin: 14px 0 26px; }
+.coveragebar i { display: block; height: 100%; background: var(--amber); transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1); }

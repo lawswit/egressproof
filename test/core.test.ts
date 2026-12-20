@@ -128,3 +128,29 @@ describe('button gating logic', () => {
     expect(isValidAddress('')).toBe(false);
   });
 });
+
+import { coverage, reportToMarkdown, lyingSample } from '../src/lib/features';
+
+
+
+describe('feature pack', () => {
+  it('coverage counts mixnet vs bootstrap', () => {
+    const c = coverage([
+      { destination: 'a', transport: 'mixnet', purpose: 'rpc', latencyMs: 1, ok: true },
+      { destination: 'b', transport: 'mixnet', purpose: 'rpc', latencyMs: 1, ok: true },
+      { destination: 'c', transport: 'clearnet-bootstrap', purpose: 'bootstrap', latencyMs: null, ok: true },
+    ]);
+    expect(c.pct).toBe(67);
+  });
+  it('markdown report carries flows, checks, disclosures', () => {
+    const r = buildReport({ chainId: 97, flows: [{ destination: 'rpc', transport: 'mixnet', purpose: 'read', latencyMs: 5, ok: true }], integrityChecks: [{ name: 'x', pass: true, detail: 'ok' }], policyDecisions: [], broadcastTxHash: null, failClosedEvents: [] });
+    const md = reportToMarkdown(r, '0xabc');
+    expect(md).toContain('Outbound flows');
+    expect(md).toContain('PASS x');
+    expect(md).toContain('clearnet by protocol design');
+  });
+  it('lying RPC sample fails cross-source check', () => {
+    const real = { chainId: 97, number: 100n, hash: '0x' + '11'.repeat(32), parentHash: '0x' + '22'.repeat(32), timestamp: 1n, source: 'a' };
+    expect(checkCrossSource(real, lyingSample(real)).pass).toBe(false);
+  });
+});

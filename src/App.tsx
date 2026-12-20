@@ -4,7 +4,8 @@ import { EgressFirewall, RPC_SOURCES, BSC_TESTNET_CHAIN_ID } from './lib/egress'
 import { evaluatePolicy } from './lib/policy';
 import { allPass, checkChainIdentity, checkContinuity, checkCrossSource, checkFreshness, type BlockSample, type IntegrityCheck } from './lib/integrity';
 import { buildReport, hashReport, type EgressReport } from './lib/report';
-import { connectWallet, signAndBroadcastViaMixnet } from './lib/wallet';
+import { connectWallet, signAndBroadcastViaMixnet, anchorReportViaMixnet } from './lib/wallet';
+import { coverage, reportToMarkdown, lyingSample, POLICY_PRESETS, type PresetName } from './lib/features';
 import { computeGates, isValidAddress } from './lib/gating';
 import type { Address } from 'viem';
 
@@ -63,8 +64,13 @@ export default function App() {
   const [humanApproved, setHumanApproved] = useState(false);
   const [lastTx, setLastTx] = useState<string | null>(null);
   const [, setTick] = useState(0);
+  const [preset, setPreset] = useState<PresetName>('trading');
+  const [anchorTx, setAnchorTx] = useState<string | null>(null);
+  const [history, setHistory] = useState<{ hash: string; at: string; anchored: boolean }[]>(() => {
+    try { return JSON.parse(localStorage.getItem('egressproof-history') ?? '[]'); } catch { return []; }
+  });
 
-  const say = (m: string) => setLog((l) => [...l, m]);
+  const say = (m: string) => setLog((l) => [...l.slice(-40), `[${new Date().toLocaleTimeString('en-GB')}] ${m}`]);
 
   const policyDecision = useMemo(() => {
     try {
@@ -72,7 +78,7 @@ export default function App() {
         {
           maxPerTxWei: parseEther(maxPerTx || '0'),
           maxPerDayWei: parseEther('0.05'),
-          approvalThresholdWei: parseEther('0.005'),
+          approvalThresholdWei: parseEther(POLICY_PRESETS[preset].approvalAbove),
           allowlist: recipient ? [recipient] : [],
           allowedChainId: BSC_TESTNET_CHAIN_ID,
         },
@@ -87,13 +93,13 @@ export default function App() {
     } catch {
       return { allowed: false as const, reason: 'invalid amount' };
     }
-  }, [recipient, amount, maxPerTx, humanApproved]);
+  }, [recipient, amount, maxPerTx, humanApproved, preset]);
 
   async function startTunnel() {
     setTunnel('starting');
     say('Starting Nym mixnet tunnel. Bootstrap topology and entry gateway are clearnet by protocol design and disclosed.');
     try {
-      await fwRef.current.setupTunnel();
+      await fwRef.current.setupTunnel((attempt, detail) => say(`Tunnel attempt ${attempt}/4: ${detail}`));
       setTunnel('ready');
       say('Tunnel ready. All application flows now route through mixnet or are refused.');
     } catch (err) {
@@ -150,6 +156,11 @@ export default function App() {
     const h = await hashReport(r);
     setReportHash(h);
     say(`Routing and integrity report generated. SHA-256 ${h}`);
+    setHistory((prev) => {
+      const next = [{ hash: h, at: new Date().toISOString(), anchored: false }, ...prev].slice(0, 10);
+      try { localStorage.setItem('egressproof-history', JSON.stringify(next)); } catch { /* private mode */ }
+      return next;
+    });
   }
 
   function downloadReport() {
@@ -163,6 +174,49 @@ export default function App() {
     URL.revokeObjectURL(url);
   }
 
+  function downloadMarkdown() {
+    if (!report || !reportHash) return;
+    const blob = new Blob([reportToMarkdown(report, reportHash)], { type: 'text/markdown' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'egressproof-routing-report.md'; a.click();
+    URL.revokeObjectURL(url);
+    say('Routing report exported as markdown, rubric format.');
+  }
+
+  function runLyingSimulator() {
+    const real = samples[samples.length - 1];
+    if (!real) { say('Lying RPC simulator needs one real sample first. Run the integrity probe.'); return; }
+    const fake = lyingSample(real);
+    const verdict = checkCrossSource(real, fake);
+    say(`Lying RPC simulator injected a forged block hash at height ${fake.number}.`);
+    say(verdict.pass ? 'Simulator check unexpectedly passed.' : `Integrity gate REFUSED the lying RPC: ${verdict.detail}. Agent must not sign.`);
+  }
+
+  async function runAgentMode() {
+    say('Agent mode: running the full pipeline gate by gate.');
+    if (tunnel !== 'ready') { await startTunnel(); }
+    await runIntegrityProbe();
+    say('Agent mode: probe done. Routing evidence and policy gates are next in sections 02 and 03.');
+    await generateReport();
+    say('Agent mode: report generated. Broadcast and anchor still require wallet signature, by design.');
+  }
+
+  async function anchorCurrentReport() {
+    if (!reportHash) return;
+    setBusyAction('anchor');
+    try {
+      const from = await connectWallet();
+      const hash = await anchorReportViaMixnet(fwRef.current, { from, reportHash: reportHash as `0x${string}` });
+      setAnchorTx(hash);
+      setHistory((prev) => prev.map((h) => (h.hash === reportHash ? { ...h, anchored: true } : h)));
+      say(`Report hash anchored on BSC testnet via mixnet broadcast, tx ${hash}`);
+    } catch (err) {
+      say(`Anchor refused or failed: ${err instanceof Error ? err.message : String(err)}`);
+    } finally { setBusyAction(null); }
+  }
+
+  const cov = coverage(fwRef.current.flows);
   const gates = computeGates({
     tunnel,
     busyAction,
@@ -198,7 +252,7 @@ export default function App() {
           <div className="hero-facts reveal d3">
             <div><b>2</b><span>independent RPC sources</span></div>
             <div><b>0</b><span>clearnet fallback paths</span></div>
-            <div><b>18</b><span>unit tests passing</span></div>
+            <div><b>21</b><span>unit tests passing</span></div>
             <div><b>0xD2eC…bA2f</b><span>evidence anchor, BSC testnet</span></div>
           </div>
         </div>
@@ -292,6 +346,7 @@ export default function App() {
                 setBusyAction(null);
               }
             }}>WebSocket new heads</button>
+            <button className="ghost" onClick={runLyingSimulator} disabled={samples.length === 0}>Lying RPC simulator</button>
           </div>
           {tunnel !== 'ready' && <p className="hint mono">locked: start the tunnel first, every action here egresses through mixnet</p>}
           <ul className="checks">
@@ -346,6 +401,11 @@ export default function App() {
           <p className="desc">Budget, daily cap, recipient allowlist, chain lock, and a human approval threshold, enforced before broadcast. Signing stays in your wallet. Egress is mixnet or refusal.</p>
         </div>
         <div>
+          <div className="controls" style={{ marginBottom: 18 }}>
+            {(Object.keys(POLICY_PRESETS) as PresetName[]).map((name) => (
+              <button key={name} className={preset === name ? '' : 'ghost'} onClick={() => { setPreset(name); setMaxPerTx(POLICY_PRESETS[name].maxPerTx); say(`Policy preset applied: ${POLICY_PRESETS[name].label}, max ${POLICY_PRESETS[name].maxPerTx} tBNB, approval above ${POLICY_PRESETS[name].approvalAbove} tBNB.`); }}>{POLICY_PRESETS[name].label}</button>
+            ))}
+          </div>
           <div className="policy-grid">
             <div><label>Recipient allowlist</label><input value={recipient} onChange={(e) => setRecipient(e.target.value)} placeholder="0x..." /></div>
             <div><label>Amount, tBNB</label><input value={amount} onChange={(e) => setAmount(e.target.value)} /></div>
@@ -358,8 +418,8 @@ export default function App() {
               ? `Policy allows ${amount} tBNB${policyDecision.requiresApproval ? ' with human approval' : ''}.`
               : `Policy blocks: ${policyDecision.reason}.`}
           </p>
-          <label className="approve"><input type="checkbox" checked={humanApproved} onChange={(e) => setHumanApproved(e.target.checked)} /> Human approval for spends above 0.005 tBNB</label>
-          <p className="muted">Daily cap {formatEther(parseEther('0.05'))} tBNB . Approval threshold 0.005 tBNB. Chain locked to BSC testnet.</p>
+          <label className="approve"><input type="checkbox" checked={humanApproved} onChange={(e) => setHumanApproved(e.target.checked)} /> Human approval for spends above {POLICY_PRESETS[preset].approvalAbove} tBNB</label>
+          <p className="muted">Daily cap {formatEther(parseEther('0.05'))} tBNB . Approval threshold {POLICY_PRESETS[preset].approvalAbove} tBNB. Chain locked to BSC testnet.</p>
           {gates.broadcastBlockReason && <p className="hint mono">broadcast locked: {gates.broadcastBlockReason}</p>}
           <div className="controls" style={{ marginTop: 18 }}>
             <button disabled={!gates.broadcast} onClick={async () => {
@@ -389,9 +449,19 @@ export default function App() {
           <div className="controls">
             <button onClick={generateReport} disabled={!gates.generateReport}>Generate report</button>
             <button className="ghost" onClick={downloadReport} disabled={!gates.downloadReport}>Download JSON</button>
+            <button className="ghost" onClick={downloadMarkdown} disabled={!gates.downloadReport}>Export routing report .md</button>
+            <button className="ghost" onClick={anchorCurrentReport} disabled={!reportHash || tunnel !== 'ready' || busyAction !== null}>Anchor hash via mixnet</button>
           </div>
           {!gates.generateReport && !report && <p className="hint mono">locked: run the integrity probe first, a report needs evidence</p>}
           {reportHash && <p className="hashline mono">SHA-256 <b>{reportHash}</b></p>}
+          {anchorTx && <p className="hashline mono">anchor tx <b>{anchorTx}</b></p>}
+          {history.length > 0 && (
+            <ul className="checks">
+              {history.map((h) => (
+                <li key={h.hash + h.at}><span className={`tag ${h.anchored ? 'pass' : 'fail'}`}>{h.anchored ? 'ANCHORED' : 'LOCAL'}</span><span className="mono">{h.hash.slice(0, 26)}...</span><span className="muted">{h.at.slice(0, 19).replace('T', ' ')}</span></li>
+              ))}
+            </ul>
+          )}
           <p className="muted" style={{ marginTop: 16 }}>First anchored report, id 0, verify returns true onchain. Mixnet routing protects network metadata. Onchain data remains public, and this page does not claim otherwise.</p>
         </div>
       </section>
