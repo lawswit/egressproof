@@ -32,6 +32,7 @@ export class EgressFirewall {
           forceTls: attempt % 2 === 1,
           connectTimeoutMs: 45_000,
           clientId: `egressproof-${Date.now()}-${attempt}`,
+          debug: attempt === 4,
         });
         lastError = null;
         break;
@@ -218,8 +219,10 @@ export class EgressFirewall {
     throw new FailClosedError(`direct clearnet fetch refused by egress guard: ${url}`);
   }
 
-  async broadcastRawTransaction(signedTx: `0x${string}`): Promise<`0x${string}`> {
-    const source = RPC_SOURCES[0];
+  async broadcastRawTransaction(signedTx: `0x${string}`, chain?: 'bsc' | 'opbnb'): Promise<`0x${string}`> {
+    const source = chain === 'opbnb'
+      ? { name: 'opbnb-testnet', url: 'https://opbnb-testnet-rpc.bnbchain.org' }
+      : RPC_SOURCES[0];
     const client = this.clientFor(source);
     const started = performance.now();
     const hash = await client.sendRawTransaction({ serializedTransaction: signedTx });

@@ -25,3 +25,7 @@ Reviewed 2026-12-20. Scope: egress layer, policy engine, integrity checks, walle
 - Onchain transaction privacy. Mixnet protects network metadata, chain data remains public.
 - Anonymity against a global passive adversary. Mixnet properties and limits follow Nym documentation.
 - Mainnet readiness. Current deployment and proofs are BSC testnet.
+
+## Automated analysis update
+
+Slither with solc 0.8.39 (matching deployed bytecode) analyzed EvidenceAnchor with 102 detectors: 2 results, both false positives. Strict equality is the intended hash comparison in verify, and the timestamp detector flags the array length bound check, not a timestamp comparison. No reentrancy, access control, or arithmetic findings. Contract is exact-match verified on Sourcify for BSC testnet 97 and opBNB testnet 5611 at the same address.

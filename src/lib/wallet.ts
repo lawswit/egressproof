@@ -55,15 +55,19 @@ const ANCHOR_ABI = [{
 /** Sign an anchorReport call in the wallet, broadcast raw through mixnet. */
 export async function anchorReportViaMixnet(
   fw: EgressFirewall,
-  args: { from: Address; reportHash: `0x${string}` },
+  args: { from: Address; reportHash: `0x${string}`; chain?: 'bsc' | 'opbnb' },
 ): Promise<`0x${string}`> {
   const { encodeFunctionData } = await import('viem');
-  const readClient = fw.clientFor(RPC_SOURCES[0]);
+  const readClient = fw.clientFor(args.chain === 'opbnb'
+    ? { name: 'opbnb-testnet', url: 'https://opbnb-testnet-rpc.bnbchain.org' }
+    : RPC_SOURCES[0]);
   const [nonce, gasPrice] = await Promise.all([
     readClient.getTransactionCount({ address: args.from }),
     readClient.getGasPrice(),
   ]);
-  const wallet = createWalletClient({ chain: bscTestnet, transport: custom(injected() as never) });
+  const { opBNBTestnet } = await import('viem/chains');
+  const targetChain = args.chain === 'opbnb' ? opBNBTestnet : bscTestnet;
+  const wallet = createWalletClient({ chain: targetChain, transport: custom(injected() as never) });
   const signed = await wallet.signTransaction({
     account: args.from,
     to: EVIDENCE_ANCHOR,
@@ -72,7 +76,7 @@ export async function anchorReportViaMixnet(
     nonce,
     gas: 120_000n,
     gasPrice,
-    chainId: bscTestnet.id,
+    chainId: targetChain.id,
   });
-  return fw.broadcastRawTransaction(signed);
+  return fw.broadcastRawTransaction(signed, args.chain);
 }

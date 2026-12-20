@@ -85,6 +85,7 @@ export default function App() {
   const [verifyId, setVerifyId] = useState('0');
   const [verifyHash, setVerifyHash] = useState('');
   const [tunnelMs, setTunnelMs] = useState<number | null>(null);
+  const [anchorChain, setAnchorChain] = useState<'bsc' | 'opbnb'>('bsc');
 
   const say = (m: string) => setLog((l) => [...l.slice(-40), `[${new Date().toLocaleTimeString('en-GB')}] ${m}`]);
 
@@ -273,10 +274,10 @@ export default function App() {
     setBusyAction('anchor');
     try {
       const from = await connectWallet();
-      const hash = await anchorReportViaMixnet(fwRef.current, { from, reportHash: reportHash as `0x${string}` });
+      const hash = await anchorReportViaMixnet(fwRef.current, { from, reportHash: reportHash as `0x${string}`, chain: anchorChain });
       setAnchorTx(hash);
       setHistory((prev) => prev.map((h) => (h.hash === reportHash ? { ...h, anchored: true } : h)));
-      say(`Report hash anchored on BSC testnet via mixnet broadcast, tx ${hash}`);
+      say(`Report hash anchored on ${anchorChain === 'bsc' ? 'BSC testnet' : 'opBNB testnet'} via mixnet broadcast, tx ${hash}`);
     } catch (err) {
       say(`Anchor refused or failed: ${err instanceof Error ? err.message : String(err)}`);
     } finally { setBusyAction(null); }
@@ -553,6 +554,8 @@ export default function App() {
             <button onClick={generateReport} disabled={!gates.generateReport}>Generate report</button>
             <button className="ghost" onClick={downloadReport} disabled={!gates.downloadReport}>Download JSON</button>
             <button className="ghost" onClick={downloadMarkdown} disabled={!gates.downloadReport}>Export routing report .md</button>
+            <button className={anchorChain === 'bsc' ? '' : 'ghost'} onClick={() => setAnchorChain('bsc')}>Anchor: BSC 97</button>
+            <button className={anchorChain === 'opbnb' ? '' : 'ghost'} onClick={() => setAnchorChain('opbnb')}>Anchor: opBNB 5611</button>
             <button className="ghost" onClick={anchorCurrentReport} disabled={!reportHash || tunnel !== 'ready' || busyAction !== null}>Anchor hash via mixnet</button>
             <button className="ghost" onClick={exportEvidencePage} disabled={!gates.downloadReport}>Export evidence page</button>
           </div>
