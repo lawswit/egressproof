@@ -277,6 +277,7 @@ export default function App() {
           <h2>Routing evidence a judge can rerun</h2>
           <p className="desc">Source IP seen by an echo service with and without mixnet, a bypass prevention self-test, and latency for three real flows. Bootstrap flows are disclosed, never hidden.</p>
         </div>
+        <div>
         <div className="controls">
           <button className="ghost" disabled={!gates.ipCompare} onClick={async () => {
             setBusyAction('ip');
@@ -303,6 +304,8 @@ export default function App() {
             } finally { setBusyAction(null); }
           }}>Latency, three flows</button>
         </div>
+        {tunnel !== 'ready' && <p className="hint mono">locked: routing evidence needs the tunnel, bypass self-test works anytime</p>}
+        </div>
       </section>
 
       <section className="row-section">
@@ -317,8 +320,10 @@ export default function App() {
             <div><label>Amount, tBNB</label><input value={amount} onChange={(e) => setAmount(e.target.value)} /></div>
             <div><label>Max per transaction, tBNB</label><input value={maxPerTx} onChange={(e) => setMaxPerTx(e.target.value)} /></div>
           </div>
-          <p className={`verdict ${policyDecision.allowed ? 'pass' : 'fail'}`}>
-            {policyDecision.allowed
+          <p className={`verdict ${!isValidAddress(recipient) ? 'muted' : policyDecision.allowed ? 'pass' : 'fail'}`}>
+            {!isValidAddress(recipient)
+              ? 'Enter a valid recipient address to evaluate this spend.'
+              : policyDecision.allowed
               ? `Policy allows ${amount} tBNB${policyDecision.requiresApproval ? ' with human approval' : ''}.`
               : `Policy blocks: ${policyDecision.reason}.`}
           </p>
